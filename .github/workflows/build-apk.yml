@@ -2,8 +2,10 @@ name: Build FluxDrop APK
 
 on:
   push:
-    branches: [ main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-debug-apk:
@@ -34,9 +36,21 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew :app:assembleDebug
 
+      - name: Rename APK for Release
+        run: cp app/build/outputs/apk/debug/app-debug.apk FluxDrop-debug.apk
+
       - name: Upload FluxDrop APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: FluxDrop-Debug-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: FluxDrop-debug.apk
           if-no-files-found: error
+
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-build
+          name: FluxDrop Latest APK
+          body: Automatically built Android debug APK for FluxDrop. Download `FluxDrop-debug.apk` below to install on your Android device.
+          files: FluxDrop-debug.apk
+          make_latest: true
