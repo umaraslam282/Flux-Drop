@@ -16,7 +16,8 @@ data class CookieSiteShortcut(
     val name: String,
     val loginUrl: String,
     val cookieDomains: List<String>,
-    val authCookieNames: Set<String>
+    val authCookieNames: Set<String>,
+    val primaryAuthDomains: List<String> = cookieDomains
 )
 
 object CookieSiteShortcuts {
@@ -31,7 +32,12 @@ object CookieSiteShortcuts {
                 "https://accounts.google.com",
                 "https://google.com"
             ),
-            authCookieNames = setOf("SAPISID", "__Secure-3PAPISID", "__Secure-1PAPISID", "LOGIN_INFO")
+            authCookieNames = setOf("SAPISID", "__Secure-3PAPISID", "__Secure-1PAPISID", "LOGIN_INFO"),
+            primaryAuthDomains = listOf(
+                "https://www.youtube.com",
+                "https://m.youtube.com",
+                "https://youtube.com"
+            )
         ),
         CookieSiteShortcut(
             name = "Instagram",
@@ -66,15 +72,26 @@ object CookieSiteShortcuts {
     )
 
     fun hasActiveWebViewAuth(site: CookieSiteShortcut): Boolean {
+        return hasAuthOnDomains(site.primaryAuthDomains, site.authCookieNames)
+    }
+
+    fun hasGoogleAccountAuth(): Boolean {
+        return hasAuthOnDomains(
+            listOf("https://accounts.google.com", "https://google.com"),
+            setOf("SAPISID", "__Secure-3PAPISID", "__Secure-1PAPISID", "SID")
+        )
+    }
+
+    private fun hasAuthOnDomains(domains: List<String>, cookieNames: Set<String>): Boolean {
         return runCatching {
             val cm = CookieManager.getInstance()
-            site.cookieDomains.any { domainUrl ->
+            domains.any { domainUrl ->
                 val header = cm.getCookie(domainUrl).orEmpty()
                 if (header.isBlank()) return@any false
                 header.split(';').any { pair ->
                     val name = pair.substringBefore('=').trim()
                     val value = pair.substringAfter('=', "").trim()
-                    name in site.authCookieNames && value.isNotEmpty()
+                    name in cookieNames && value.isNotEmpty()
                 }
             }
         }.getOrDefault(false)
@@ -177,10 +194,12 @@ class CookieStore(private val context: Context) {
                                     .replace("\n", "")
                                     .trim()
                                 if (name.isNotEmpty() && value.isNotEmpty()) {
-                                    val domain = ".$rootDomain"
+                                    val isHostOnly = name.startsWith("__Host-")
+                                    val domain = if (isHostOnly) host else ".$rootDomain"
+                                    val includeSubdomains = if (isHostOnly) "FALSE" else "TRUE"
                                     val entry = NetscapeCookieEntry(
                                         domain = domain,
-                                        includeSubdomains = "TRUE",
+                                        includeSubdomains = includeSubdomains,
                                         path = "/",
                                         secure = "TRUE",
                                         expiry = expiry.toString(),

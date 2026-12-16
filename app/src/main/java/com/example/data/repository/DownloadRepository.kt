@@ -1370,16 +1370,22 @@ class DownloadRepository(
     private fun parseFriendlyError(raw: String?): String {
         if (raw.isNullOrBlank()) return "Could not complete download. Check link or network."
         val lower = raw.lowercase()
+        val keyLine = raw.lineSequence()
+            .map { it.trim() }
+            .lastOrNull { it.startsWith("ERROR:", ignoreCase = true) }
+            ?.take(140)
         return when {
-            MediaEngine.isCookieAuthError(raw) ->
-                "Cookie / sign-in required by platform. Tap Sign In in FluxDrop to save cookies, then retry."
+            MediaEngine.isCookieAuthError(raw) -> {
+                val hint = "YouTube/platform blocked this IP or requested fresh cookies. Sign in again (Wait until YouTube homepage loads) or try on mobile data/Wi-Fi."
+                if (keyLine != null) "$hint ($keyLine)" else hint
+            }
             lower.contains("unsupported url") -> "This URL is not supported by yt-dlp."
             lower.contains("private video") -> "This video is private and requires account cookies."
             lower.contains("drm") -> "DRM-protected streams cannot be downloaded."
             lower.contains("unable to download webpage") || lower.contains("getaddrinfo") || lower.contains("timed out") ->
                 "Network error while contacting platform. Please check your connection."
             lower.contains("unavailable") -> "This video is unavailable or has been removed."
-            else -> raw.lineSequence().lastOrNull { it.isNotBlank() }?.take(180) ?: raw.take(180)
+            else -> keyLine ?: raw.lineSequence().lastOrNull { it.isNotBlank() }?.take(180) ?: raw.take(180)
         }
     }
 

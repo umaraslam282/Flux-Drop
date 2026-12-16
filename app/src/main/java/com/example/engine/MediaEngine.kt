@@ -216,7 +216,7 @@ class MediaEngine(
                             TAG,
                             "Inspect attempt ${index + 1}/${strategies.size} [${strategy.label}] failed: ${e.message}"
                         )
-                        if (!isRetryableClientError(e.message) || index == strategies.lastIndex) {
+                        if (isPermanentFatalError(e.message, hasCookies) || index == strategies.lastIndex) {
                             break
                         }
                     } finally {
@@ -334,7 +334,7 @@ class MediaEngine(
                 } catch (e: Exception) {
                     lastError = e
                     Log.w(TAG, "Playlist inspect attempt ${index + 1} [${strategy.label}] failed: ${e.message}")
-                    if (!isRetryableClientError(e.message) || index == strategies.lastIndex) {
+                    if (isPermanentFatalError(e.message, hasCookies) || index == strategies.lastIndex) {
                         break
                     }
                 } finally {
@@ -515,7 +515,7 @@ class MediaEngine(
                 logBuilder.appendLine("[Attempt ${attemptIndex + 1} (${strategy.label}) Error] $errMsg")
                 Log.w(TAG, "Download attempt ${attemptIndex + 1} [${strategy.label}] failed: $errMsg")
 
-                if (!isRetryableClientError(errMsg) || attemptIndex == strategies.lastIndex) {
+                if (isPermanentFatalError(errMsg, hasCookies) || attemptIndex == strategies.lastIndex) {
                     return@withContext Result.failure(
                         DownloadEngineException(errMsg, logBuilder.toString().trim(), e)
                     )
@@ -570,25 +570,31 @@ class MediaEngine(
             )
         }
 
-        // CRITICAL: On YouTube, always try fast single-client `android_vr` FIRST (direct HTTPS URLs,
-        // no 2MB base.js JS-deciphering delay, no PO-token HLS fragment 403 errors!).
-        // Only fall back to cookie-authenticated `tv` / `mweb` clients when a video requires sign-in.
+        // Strategy ordering:
+        // 1. Try `android_vr` without cookies first (ultra-fast on residential IPs, no JS deciphering).
+        // 2. When signed in (`hasCookies`), immediately fall back to yt-dlp's native default + cookies
+        //    (uses bundled QuickJS libqjs.so) and cookie-compatible browser clients (`web,web_embedded`,
+        //    `web_safari`, `mweb`) — NOT `tv` which yt-dlp skips when browser cookies are passed!
         val defaults = when {
             isYouTube && hasCookies -> listOf(
                 ExecutionStrategy("android_vr", "youtube:player_client=android_vr", includeCookies = false, forceIpv4 = true),
-                ExecutionStrategy("tv+cookies", "youtube:player_client=tv", includeCookies = true, forceIpv4 = true),
+                ExecutionStrategy("default+cookies", null, includeCookies = true, forceIpv4 = true),
+                ExecutionStrategy("web+cookies", "youtube:player_client=web,web_embedded", includeCookies = true, forceIpv4 = true),
+                ExecutionStrategy("web_safari+cookies", "youtube:player_client=web_safari", includeCookies = true, forceIpv4 = true),
+                ExecutionStrategy("mweb+cookies", "youtube:player_client=mweb", includeCookies = true, forceIpv4 = false),
                 ExecutionStrategy("android_sdkless", "youtube:player_client=android_sdkless", includeCookies = false, forceIpv4 = true),
-                ExecutionStrategy("tv_embedded+cookies", "youtube:player_client=tv_embedded", includeCookies = true, forceIpv4 = true),
-                ExecutionStrategy("mweb+cookies", "youtube:player_client=mweb", includeCookies = true, forceIpv4 = false)
+                ExecutionStrategy("default", null, includeCookies = false, forceIpv4 = false)
             )
             isYouTube -> listOf(
                 ExecutionStrategy("android_vr", "youtube:player_client=android_vr", includeCookies = false, forceIpv4 = true),
+                ExecutionStrategy("default-ipv4", null, includeCookies = false, forceIpv4 = true),
                 ExecutionStrategy("android_sdkless", "youtube:player_client=android_sdkless", includeCookies = false, forceIpv4 = true),
-                ExecutionStrategy("tv", "youtube:player_client=tv", includeCookies = false, forceIpv4 = true),
-                ExecutionStrategy("web_embedded", "youtube:player_client=web_embedded", includeCookies = false, forceIpv4 = false)
+                ExecutionStrategy("web_embedded", "youtube:player_client=web_embedded", includeCookies = false, forceIpv4 = false),
+                ExecutionStrategy("tv", "youtube:player_client=tv", includeCookies = false, forceIpv4 = false)
             )
             hasCookies -> listOf(
                 ExecutionStrategy("default+cookies", null, includeCookies = true, forceIpv4 = true),
+                ExecutionStrategy("default+cookies-any", null, includeCookies = true, forceIpv4 = false),
                 ExecutionStrategy("default", null, includeCookies = false, forceIpv4 = false)
             )
             else -> listOf(
@@ -624,8 +630,7 @@ class MediaEngine(
             addOption("--fragment-retries", "3")
             addOption("--extractor-retries", "2")
             addOption("--concurrent-fragments", "4")
-            addOption("--http-chunk-size", "10M")
-            addOption("-o", "${stagingDir.absolutePath}/%(title).70B.%(ext)s")
+            addOption("-o", "${stagingDir.absolutePath}/%(title).70s.%(ext)s")
 
             if (strategy.forceIpv4) {
                 addOption("--force-ipv4")
@@ -688,7 +693,7 @@ class MediaEngine(
             if (config.embedSubtitles && config.mode != DownloadMode.AUDIO) {
                 addOption("--write-subs")
                 addOption("--write-auto-subs")
-                addOption("--sub-langs", "en.*,all,-live_chat")
+                addOption("--sub-langs", "en.*,en")
                 addOption("--embed-subs")
             }
 
@@ -864,26 +869,22 @@ class MediaEngine(
                 lower.contains("403")
         }
 
-        private fun isRetryableClientError(message: String?): Boolean {
+        /**
+         * Returns true ONLY for genuinely unrecoverable errors where trying another player client
+         * or cookie strategy cannot possibly succeed. All other errors (403, 400, 429, SABR,
+         * fragment failures, missing formats, bot checks, JS extraction errors) will automatically
+         * fall through to the remaining strategies.
+         */
+        private fun isPermanentFatalError(message: String?, hasCookies: Boolean): Boolean {
             if (message.isNullOrBlank()) return false
             val lower = message.lowercase(Locale.US)
-            return isCookieAuthError(lower) ||
-                lower.contains("fragment") ||
-                lower.contains("forbidden") ||
-                lower.contains("http error 403") ||
-                lower.contains("did not get any data blocks") ||
-                lower.contains("unable to download video data") ||
-                lower.contains("giving up after") ||
-                lower.contains("nsig") ||
-                lower.contains("requested format is not available") ||
-                lower.contains("closed file") ||
-                lower.contains("i/o operation") ||
-                lower.contains("broken pipe") ||
-                lower.contains("player response") ||
-                lower.contains("unable to extract") ||
-                lower.contains("po token") ||
-                lower.contains("timed out") ||
-                lower.contains("connection reset")
+            return lower.contains("unsupported url") ||
+                lower.contains("is not a valid url") ||
+                lower.contains("no space left on device") ||
+                lower.contains("drm") ||
+                lower.contains("this video has been removed by the uploader") ||
+                lower.contains("account associated with this video has been terminated") ||
+                (!hasCookies && lower.contains("private video"))
         }
     }
 }

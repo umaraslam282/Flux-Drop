@@ -435,6 +435,18 @@ fun CookieManagerDialog(
                                         val nowLoggedIn = CookieSiteShortcuts.hasActiveWebViewAuth(activeSite)
                                         authDetectedNow = nowLoggedIn
 
+                                        // If Google login finished on myaccount/google.com without redirecting to YouTube,
+                                        // load m.youtube.com once so YouTube mints its own SAPISID / LOGIN_INFO cookies.
+                                        if (activeSite.name == "YouTube" &&
+                                            !nowLoggedIn &&
+                                            CookieSiteShortcuts.hasGoogleAccountAuth() &&
+                                            !finalUrl.contains("youtube.com", ignoreCase = true) &&
+                                            !finalUrl.contains("accounts.google.com", ignoreCase = true)
+                                        ) {
+                                            view?.loadUrl("https://m.youtube.com/")
+                                            return
+                                        }
+
                                         // Auto-save on fresh one-time login once redirected back to platform
                                         val isOnLoginGate = finalUrl.contains("accounts.google.com", ignoreCase = true) ||
                                             finalUrl.contains("/login", ignoreCase = true) ||
