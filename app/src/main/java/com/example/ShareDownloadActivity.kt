@@ -289,6 +289,7 @@ private fun ShareOverlayContent(
     }
 
     fun startDownloadWithConfig(config: DownloadRequestConfig, titleHint: String, thumbHint: String?) {
+        inspectJob?.cancel()
         maybeRequestNotifications()
         val jobId = app.downloadRepository.enqueueDownload(
             config = config,
@@ -320,6 +321,13 @@ private fun ShareOverlayContent(
         inspectJob?.cancel()
         phase = ShareSheetPhase.Loading(targetUrl, UrlExtractor.detectPlatform(targetUrl))
         inspectJob = scope.launch {
+            // Instant (<0.3s) YouTube preview without starting a slow Python subprocess!
+            val fastPreview = app.downloadRepository.fastFetchYouTubePreview(targetUrl)
+            if (fastPreview != null) {
+                phase = ShareSheetPhase.Ready(fastPreview)
+                return@launch
+            }
+
             val latestSettings = app.preferencesRepository.settingsFlow.first()
             val result = app.downloadRepository.inspectUrl(
                 url = targetUrl,

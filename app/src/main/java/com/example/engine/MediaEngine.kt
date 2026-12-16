@@ -117,6 +117,49 @@ class MediaEngine(
         }
     }
 
+    /**
+     * Ultra-fast (~200ms) native HTTP YouTube preview using official oEmbed JSON.
+     * Avoids booting a Python/yt-dlp process just to show the title, channel, and thumbnail.
+     */
+    suspend fun fastFetchYouTubePreview(rawUrl: String): InspectedMedia? = withContext(Dispatchers.IO) {
+        if (!isYouTubeUrl(rawUrl)) return@withContext null
+        runCatching {
+            val encoded = java.net.URLEncoder.encode(rawUrl, "UTF-8")
+            val endpoint = "https://www.youtube.com/oembed?url=$encoded&format=json"
+            val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 4_000
+                readTimeout = 4_000
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36")
+            }
+            try {
+                if (conn.responseCode !in 200..299) return@withContext null
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val json = JSONObject(body)
+                val title = json.optString("title").trim()
+                if (title.isBlank()) return@withContext null
+                val author = json.optString("author_name").trim().ifBlank { "YouTube" }
+                val thumb = json.optString("thumbnail_url").trim().ifBlank { null }
+                InspectedMedia(
+                    url = rawUrl,
+                    title = title,
+                    uploader = author,
+                    platform = "YouTube",
+                    durationSeconds = 0L,
+                    thumbnailUrl = thumb,
+                    viewCount = null,
+                    extractorKey = "youtube",
+                    videoStreams = emptyList(),
+                    audioStreams = emptyList(),
+                    combinedStreams = emptyList(),
+                    availableHeights = emptyList()
+                )
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrNull()
+    }
+
     suspend fun inspectUrl(
         rawUrl: String,
         useCookies: Boolean = true,
@@ -514,7 +557,9 @@ class MediaEngine(
             }
             preferredStrategies.add(ExecutionStrategy("custom", customArg, includeCookies = false, forceIpv4 = true))
         } else if (isYouTube && clientOverride != YouTubeClientOverride.AUTO && clientOverride.extractorArg != null) {
-            val useCookiesWithClient = hasCookies && clientOverride != YouTubeClientOverride.ANDROID_VR
+            val useCookiesWithClient = hasCookies &&
+                clientOverride != YouTubeClientOverride.ANDROID_VR &&
+                clientOverride != YouTubeClientOverride.ANDROID_SDKLESS
             preferredStrategies.add(
                 ExecutionStrategy(
                     label = clientOverride.name.lowercase(Locale.US),
@@ -525,18 +570,22 @@ class MediaEngine(
             )
         }
 
+        // CRITICAL: On YouTube, always try fast single-client `android_vr` FIRST (direct HTTPS URLs,
+        // no 2MB base.js JS-deciphering delay, no PO-token HLS fragment 403 errors!).
+        // Only fall back to cookie-authenticated `tv` / `mweb` clients when a video requires sign-in.
         val defaults = when {
             isYouTube && hasCookies -> listOf(
-                ExecutionStrategy("web_safari+cookies", "youtube:player_client=web_safari,mweb", includeCookies = true, forceIpv4 = true),
-                ExecutionStrategy("default+cookies", null, includeCookies = true, forceIpv4 = true),
-                ExecutionStrategy("android_vr", "youtube:player_client=android_vr,web_embedded", includeCookies = false, forceIpv4 = true),
-                ExecutionStrategy("default", null, includeCookies = false, forceIpv4 = false)
+                ExecutionStrategy("android_vr", "youtube:player_client=android_vr", includeCookies = false, forceIpv4 = true),
+                ExecutionStrategy("tv+cookies", "youtube:player_client=tv", includeCookies = true, forceIpv4 = true),
+                ExecutionStrategy("android_sdkless", "youtube:player_client=android_sdkless", includeCookies = false, forceIpv4 = true),
+                ExecutionStrategy("tv_embedded+cookies", "youtube:player_client=tv_embedded", includeCookies = true, forceIpv4 = true),
+                ExecutionStrategy("mweb+cookies", "youtube:player_client=mweb", includeCookies = true, forceIpv4 = false)
             )
             isYouTube -> listOf(
-                ExecutionStrategy("android_vr+web_embedded", "youtube:player_client=android_vr,web_embedded", includeCookies = false, forceIpv4 = true),
-                ExecutionStrategy("android_sdkless+tv", "youtube:player_client=android_sdkless,tv", includeCookies = false, forceIpv4 = true),
-                ExecutionStrategy("default", null, includeCookies = false, forceIpv4 = true),
-                ExecutionStrategy("mweb", "youtube:player_client=mweb", includeCookies = false, forceIpv4 = false)
+                ExecutionStrategy("android_vr", "youtube:player_client=android_vr", includeCookies = false, forceIpv4 = true),
+                ExecutionStrategy("android_sdkless", "youtube:player_client=android_sdkless", includeCookies = false, forceIpv4 = true),
+                ExecutionStrategy("tv", "youtube:player_client=tv", includeCookies = false, forceIpv4 = true),
+                ExecutionStrategy("web_embedded", "youtube:player_client=web_embedded", includeCookies = false, forceIpv4 = false)
             )
             hasCookies -> listOf(
                 ExecutionStrategy("default+cookies", null, includeCookies = true, forceIpv4 = true),
@@ -570,7 +619,12 @@ class MediaEngine(
             addOption("--no-mtime")
             addOption("--newline")
             addOption("--restrict-filenames")
-            addOption("--socket-timeout", "20")
+            addOption("--socket-timeout", "15")
+            addOption("--retries", "3")
+            addOption("--fragment-retries", "3")
+            addOption("--extractor-retries", "2")
+            addOption("--concurrent-fragments", "4")
+            addOption("--http-chunk-size", "10M")
             addOption("-o", "${stagingDir.absolutePath}/%(title).70B.%(ext)s")
 
             if (strategy.forceIpv4) {
@@ -585,7 +639,7 @@ class MediaEngine(
 
             when (config.mode) {
                 DownloadMode.AUDIO -> {
-                    addOption("-f", "bestaudio/best")
+                    addOption("-f", "bestaudio[protocol!*=m3u8]/bestaudio/best")
                     addOption("-x")
                     addOption("--audio-format", config.audioFormat.ext)
                     addOption("--audio-quality", config.audioQuality.ytDlpArg)
@@ -596,9 +650,9 @@ class MediaEngine(
                     val aId = config.selectedAudioFormatId
                     val formatSelector = when {
                         !vId.isNullOrBlank() && !aId.isNullOrBlank() -> "$vId+$aId"
-                        !vId.isNullOrBlank() -> "$vId+bestaudio/$vId"
+                        !vId.isNullOrBlank() -> "$vId+bestaudio[protocol!*=m3u8]/$vId+bestaudio/$vId"
                         !aId.isNullOrBlank() -> aId
-                        else -> "bestvideo+bestaudio/best"
+                        else -> "bestvideo[protocol!*=m3u8]+bestaudio[protocol!*=m3u8]/bestvideo+bestaudio/best"
                     }
                     addOption("-f", formatSelector)
                     if (!vId.isNullOrBlank()) {
@@ -655,17 +709,24 @@ class MediaEngine(
 
     private fun buildVideoFormatSelector(preset: VideoQualityPreset, containerExt: String): String {
         val h = preset.maxHeight
+        val noHls = "[protocol!*=m3u8]"
         return if (h == null) {
             when (containerExt) {
-                "mp4", "mov" -> "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best"
-                "webm" -> "bestvideo[ext=webm]+bestaudio[ext=webm]/bestvideo+bestaudio/best"
-                else -> "bestvideo+bestaudio/best"
+                "mp4", "mov" ->
+                    "bestvideo[ext=mp4]$noHls+bestaudio[ext=m4a]$noHls/bestvideo$noHls+bestaudio$noHls/best$noHls/bestvideo+bestaudio/best"
+                "webm" ->
+                    "bestvideo[ext=webm]$noHls+bestaudio[ext=webm]$noHls/bestvideo$noHls+bestaudio$noHls/best$noHls/bestvideo+bestaudio/best"
+                else ->
+                    "bestvideo$noHls+bestaudio$noHls/best$noHls/bestvideo+bestaudio/best"
             }
         } else {
             when (containerExt) {
-                "mp4", "mov" -> "bestvideo[height<=$h][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=$h]+bestaudio/best[height<=$h]/best"
-                "webm" -> "bestvideo[height<=$h][ext=webm]+bestaudio[ext=webm]/bestvideo[height<=$h]+bestaudio/best[height<=$h]/best"
-                else -> "bestvideo[height<=$h]+bestaudio/best[height<=$h]/best"
+                "mp4", "mov" ->
+                    "bestvideo[height<=$h][ext=mp4]$noHls+bestaudio[ext=m4a]$noHls/bestvideo[height<=$h]$noHls+bestaudio$noHls/best[height<=$h]$noHls/bestvideo[height<=$h]+bestaudio/best[height<=$h]/best"
+                "webm" ->
+                    "bestvideo[height<=$h][ext=webm]$noHls+bestaudio[ext=webm]$noHls/bestvideo[height<=$h]$noHls+bestaudio$noHls/best[height<=$h]$noHls/bestvideo[height<=$h]+bestaudio/best[height<=$h]/best"
+                else ->
+                    "bestvideo[height<=$h]$noHls+bestaudio$noHls/best[height<=$h]$noHls/bestvideo[height<=$h]+bestaudio/best[height<=$h]/best"
             }
         }
     }
@@ -807,6 +868,14 @@ class MediaEngine(
             if (message.isNullOrBlank()) return false
             val lower = message.lowercase(Locale.US)
             return isCookieAuthError(lower) ||
+                lower.contains("fragment") ||
+                lower.contains("forbidden") ||
+                lower.contains("http error 403") ||
+                lower.contains("did not get any data blocks") ||
+                lower.contains("unable to download video data") ||
+                lower.contains("giving up after") ||
+                lower.contains("nsig") ||
+                lower.contains("requested format is not available") ||
                 lower.contains("closed file") ||
                 lower.contains("i/o operation") ||
                 lower.contains("broken pipe") ||

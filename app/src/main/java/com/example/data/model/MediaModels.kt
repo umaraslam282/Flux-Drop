@@ -56,11 +56,11 @@ enum class ThemeMode(val label: String) {
 }
 
 enum class YouTubeClientOverride(val label: String, val extractorArg: String?) {
-    AUTO("Auto Fallback", null),
-    ANDROID_VR("Android VR", "youtube:player_client=android_vr,web_embedded"),
-    TV("TV Client", "youtube:player_client=tv,android_sdkless"),
-    MWEB("Mobile Web", "youtube:player_client=mweb"),
-    WEB_SAFARI("Web Safari", "youtube:player_client=web_safari")
+    AUTO("Auto Fast", null),
+    ANDROID_VR("Android VR", "youtube:player_client=android_vr"),
+    TV("TV Client", "youtube:player_client=tv"),
+    ANDROID_SDKLESS("Android Direct", "youtube:player_client=android_sdkless"),
+    MWEB("Mobile Web", "youtube:player_client=mweb")
 }
 
 enum class DownloadStatus(val label: String) {

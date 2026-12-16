@@ -142,6 +142,10 @@ class DownloadRepository(
         )
     }
 
+    suspend fun fastFetchYouTubePreview(url: String): InspectedMedia? {
+        return mediaEngine.fastFetchYouTubePreview(url)
+    }
+
     suspend fun inspectUrl(
         url: String,
         useCookies: Boolean = true,
@@ -997,11 +1001,27 @@ class DownloadRepository(
         var resolvedUploader = config.inspectedMedia?.uploader ?: resolvedPlatform
 
         if (config.inspectedMedia == null) {
+            // Fast (~200ms) native HTTP preview for YouTube instead of booting a second Python/yt-dlp process.
+            val fastPreview = mediaEngine.fastFetchYouTubePreview(config.url)
+            if (fastPreview != null) {
+                resolvedTitle = fastPreview.title
+                resolvedThumb = fastPreview.thumbnailUrl
+                resolvedPlatform = fastPreview.platform
+                resolvedUploader = fastPreview.uploader
+                dao.updateMetadata(
+                    id = jobId,
+                    title = fastPreview.title,
+                    uploader = fastPreview.uploader,
+                    platform = fastPreview.platform,
+                    thumbnailUrl = fastPreview.thumbnailUrl,
+                    durationSeconds = fastPreview.durationSeconds
+                )
+            }
             dao.updateProgress(
                 id = jobId,
                 status = DownloadStatus.FETCHING_INFO.name,
-                statusDetail = "Inspecting metadata with yt-dlp…",
-                progress = 0f,
+                statusDetail = "Connecting to stream…",
+                progress = 0.03f,
                 etaSeconds = 0L,
                 usedFfmpegMerge = false
             )
@@ -1009,32 +1029,12 @@ class DownloadRepository(
                 jobId = jobId,
                 title = resolvedTitle,
                 status = DownloadStatus.FETCHING_INFO,
-                detail = "Inspecting metadata with yt-dlp…",
-                progress = 0f,
+                detail = "Connecting to stream…",
+                progress = 0.03f,
                 etaSeconds = 0L,
                 usedFfmpeg = false,
-                logLine = "[FluxDrop] Fetching metadata…"
+                logLine = "[FluxDrop] Starting direct download…"
             )
-            val infoResult = mediaEngine.inspectUrl(
-                rawUrl = config.url,
-                useCookies = useCookies,
-                clientOverride = clientOverride,
-                customExtractorArgs = customExtractorArgs
-            )
-            infoResult.getOrNull()?.let { fetched ->
-                resolvedTitle = fetched.title
-                resolvedThumb = fetched.thumbnailUrl
-                resolvedPlatform = fetched.platform
-                resolvedUploader = fetched.uploader
-                dao.updateMetadata(
-                    id = jobId,
-                    title = fetched.title,
-                    uploader = fetched.uploader,
-                    platform = fetched.platform,
-                    thumbnailUrl = fetched.thumbnailUrl,
-                    durationSeconds = fetched.durationSeconds
-                )
-            }
         }
 
         if (cancelledIds.contains(jobId)) {
@@ -1117,6 +1117,29 @@ class DownloadRepository(
                     usedFfmpeg = execResult.usedFfmpegMerge,
                     logLine = "[FluxDrop] Publishing to MediaStore…"
                 )
+
+                val isGenericTitle = resolvedTitle.isBlank() ||
+                    resolvedTitle.startsWith("Preparing ", ignoreCase = true) ||
+                    resolvedTitle.endsWith(" media", ignoreCase = true) ||
+                    resolvedTitle.endsWith(" video", ignoreCase = true) ||
+                    resolvedTitle.endsWith(" audio", ignoreCase = true)
+                if (isGenericTitle) {
+                    val fromFile = execResult.outputFile.nameWithoutExtension
+                        .replace(Regex("\\s*\\[[^\\]]{4,20}]\\s*$"), "")
+                        .replace('_', ' ')
+                        .trim()
+                    if (fromFile.isNotBlank()) {
+                        resolvedTitle = fromFile.take(90)
+                        dao.updateMetadata(
+                            id = jobId,
+                            title = resolvedTitle,
+                            uploader = resolvedUploader,
+                            platform = resolvedPlatform,
+                            thumbnailUrl = resolvedThumb,
+                            durationSeconds = config.inspectedMedia?.durationSeconds ?: 0L
+                        )
+                    }
+                }
 
                 val finalExt = execResult.outputFile.extension.ifBlank { containerExt }
                 val cleanDisplayTitle = Formatters.sanitizeFileName(resolvedTitle, 72)

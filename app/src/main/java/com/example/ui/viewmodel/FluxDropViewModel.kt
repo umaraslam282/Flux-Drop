@@ -269,6 +269,29 @@ class FluxDropViewModel(application: Application) : AndroidViewModel(application
 
         activeInspectJob = viewModelScope.launch {
             val defaults = settingsFlow.value
+
+            // Instant (<0.3s) YouTube preview via oEmbed — avoids booting Python just to pick Video/Audio quality!
+            val fastPreview = repository.fastFetchYouTubePreview(url)
+            if (fastPreview != null) {
+                val config = DownloadRequestConfig(
+                    url = url,
+                    inspectedMedia = fastPreview,
+                    mode = if (defaults.defaultMode == DownloadMode.AUDIO) DownloadMode.AUDIO else DownloadMode.VIDEO,
+                    videoQuality = defaults.defaultVideoQuality,
+                    container = defaults.defaultContainer,
+                    audioFormat = defaults.defaultAudioFormat,
+                    audioQuality = defaults.defaultAudioQuality,
+                    embedThumbnail = defaults.embedThumbnail,
+                    embedMetadata = defaults.embedMetadata,
+                    embedSubtitles = defaults.embedSubtitles,
+                    embedChapters = true,
+                    sponsorBlock = defaults.sponsorBlock,
+                    downloadWholePlaylist = isDedicatedPlaylist
+                )
+                _sheetState.value = InspectSheetState.Ready(media = fastPreview, config = config)
+                return@launch
+            }
+
             val result = repository.inspectUrl(
                 url = url,
                 useCookies = defaults.useCookies,
@@ -459,11 +482,56 @@ class FluxDropViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun updateSheetConfig(transform: (DownloadRequestConfig) -> DownloadRequestConfig) {
+        var needsStreamFetchUrl: String? = null
         _sheetState.update { state ->
             when (state) {
-                is InspectSheetState.Ready -> state.copy(config = transform(state.config))
+                is InspectSheetState.Ready -> {
+                    val updated = transform(state.config)
+                    if (updated.mode == DownloadMode.CUSTOM_STREAMS &&
+                        state.media.videoStreams.isEmpty() &&
+                        state.media.audioStreams.isEmpty()
+                    ) {
+                        needsStreamFetchUrl = state.media.url
+                    }
+                    state.copy(config = updated)
+                }
                 is InspectSheetState.Error -> state.copy(fallbackConfig = transform(state.fallbackConfig))
                 else -> state
+            }
+        }
+        needsStreamFetchUrl?.let { fetchUrl ->
+            if (activeInspectJob?.isActive != true) {
+                loadFullStreamsForReadySheet(fetchUrl)
+            }
+        }
+    }
+
+    private fun loadFullStreamsForReadySheet(url: String) {
+        activeInspectJob = viewModelScope.launch {
+            val defaults = settingsFlow.value
+            val result = repository.inspectUrl(
+                url = url,
+                useCookies = defaults.useCookies,
+                clientOverride = defaults.youtubeClientOverride,
+                customExtractorArgs = defaults.customExtractorArgs
+            )
+            result.onSuccess { fullMedia ->
+                _sheetState.update { state ->
+                    if (state is InspectSheetState.Ready && state.media.url == url) {
+                        state.copy(
+                            media = fullMedia,
+                            config = state.config.copy(
+                                inspectedMedia = fullMedia,
+                                selectedVideoFormatId = state.config.selectedVideoFormatId
+                                    ?: fullMedia.videoStreams.firstOrNull()?.formatId,
+                                selectedAudioFormatId = state.config.selectedAudioFormatId
+                                    ?: fullMedia.audioStreams.firstOrNull()?.formatId
+                            )
+                        )
+                    } else {
+                        state
+                    }
+                }
             }
         }
     }
