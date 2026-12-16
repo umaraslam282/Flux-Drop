@@ -5,6 +5,7 @@ import com.example.data.local.FluxDropDatabase
 import com.example.data.preferences.CookieStore
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.repository.DownloadRepository
+import com.example.engine.FastYouTubeEngine
 import com.example.engine.InstagramEngine
 import com.example.engine.MediaEngine
 
@@ -17,6 +18,9 @@ class FluxDropApplication : Application() {
         private set
 
     lateinit var mediaEngine: MediaEngine
+        private set
+
+    lateinit var fastYouTubeEngine: FastYouTubeEngine
         private set
 
     lateinit var instagramEngine: InstagramEngine
@@ -33,6 +37,7 @@ class FluxDropApplication : Application() {
         database = FluxDropDatabase.getInstance(this)
         cookieStore = CookieStore(this)
         mediaEngine = MediaEngine(this, cookieStore)
+        fastYouTubeEngine = FastYouTubeEngine(this, cookieStore)
         instagramEngine = InstagramEngine(this, cookieStore)
         preferencesRepository = UserPreferencesRepository(this)
         downloadRepository = DownloadRepository(
@@ -40,7 +45,8 @@ class FluxDropApplication : Application() {
             dao = database.downloadDao(),
             syncedMediaDao = database.syncedMediaDao(),
             mediaEngine = mediaEngine,
-            instagramEngine = instagramEngine
+            instagramEngine = instagramEngine,
+            fastYouTubeEngine = fastYouTubeEngine
         )
     }
 }

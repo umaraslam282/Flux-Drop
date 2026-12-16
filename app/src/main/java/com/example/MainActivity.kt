@@ -358,7 +358,31 @@ private fun FluxDropAppShell(viewModel: FluxDropViewModel) {
                                 onSyncInstagramProfile = viewModel::startInstagramProfileSync,
                                 onDownloadWholePlaylist = { viewModel.startWholePlaylistDownload() },
                                 onDismissUpdateBanner = viewModel::dismissUpdateBanner,
-                                onOpenEngineSettings = { navigateToTab(FluxRoutes.SETTINGS) }
+                                onOpenEngineSettings = { navigateToTab(FluxRoutes.SETTINGS) },
+                                onPlayRecord = { record ->
+                                    val opened = MediaStorePublisher.openMedia(
+                                        context = context,
+                                        contentUri = record.mediaStoreUri,
+                                        localPath = record.localPath,
+                                        mimeType = record.mimeType
+                                    )
+                                    if (!opened) {
+                                        viewModel.openLogInspector(record)
+                                    }
+                                },
+                                onShareRecord = { record ->
+                                    MediaStorePublisher.shareMedia(
+                                        context = context,
+                                        contentUri = record.mediaStoreUri,
+                                        localPath = record.localPath,
+                                        mimeType = record.mimeType,
+                                        title = record.title
+                                    )
+                                },
+                                onInspectLogs = viewModel::openLogInspector,
+                                onRetryRecord = viewModel::retryRecord,
+                                onDeleteRecord = viewModel::deleteRecord,
+                                onOpenAllTransfers = { navigateToTab(FluxRoutes.LIBRARY) }
                             )
                         }
 

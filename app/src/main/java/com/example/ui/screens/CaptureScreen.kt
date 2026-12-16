@@ -75,12 +75,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.local.DownloadRecordEntity
 import com.example.data.model.AudioFormatPreset
 import com.example.data.model.DownloadMode
 import com.example.data.model.VideoContainer
 import com.example.data.model.VideoQualityPreset
 import com.example.ui.components.ActiveTransferCard
 import com.example.ui.components.EngineStatusPill
+import com.example.ui.components.MediaLibraryCard
 import com.example.ui.components.StatusChip
 import com.example.ui.viewmodel.FluxDropUiState
 import com.example.util.InstagramTarget
@@ -118,6 +120,12 @@ fun CaptureScreen(
     onDownloadWholePlaylist: () -> Unit,
     onDismissUpdateBanner: () -> Unit,
     onOpenEngineSettings: () -> Unit,
+    onPlayRecord: (DownloadRecordEntity) -> Unit,
+    onShareRecord: (DownloadRecordEntity) -> Unit,
+    onInspectLogs: (DownloadRecordEntity) -> Unit,
+    onRetryRecord: (DownloadRecordEntity) -> Unit,
+    onDeleteRecord: (DownloadRecordEntity, Boolean) -> Unit,
+    onOpenAllTransfers: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val clipboard = LocalClipboardManager.current
@@ -803,6 +811,46 @@ fun CaptureScreen(
                         record = record,
                         snapshot = uiState.liveSnapshots[record.id],
                         onCancel = { onCancelDownload(record.id) }
+                    )
+                }
+            }
+
+            // Recent Finished & Failed Transfers (never vanish from Capture screen!)
+            val recentFinished = uiState.allDownloads
+                .filter { !it.downloadStatus.isActive }
+                .take(3)
+            if (recentFinished.isNotEmpty()) {
+                item(key = "recent_header") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Recent Transfers",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        androidx.compose.material3.TextButton(
+                            onClick = onOpenAllTransfers,
+                            modifier = Modifier.testTag("capture_view_all_transfers")
+                        ) {
+                            Text("View All")
+                        }
+                    }
+                }
+
+                items(
+                    items = recentFinished,
+                    key = { "recent_${it.id}" }
+                ) { record ->
+                    MediaLibraryCard(
+                        record = record,
+                        onPlay = { onPlayRecord(record) },
+                        onShare = { onShareRecord(record) },
+                        onInspectLogs = { onInspectLogs(record) },
+                        onRetry = { onRetryRecord(record) },
+                        onDelete = { onDeleteRecord(record, false) }
                     )
                 }
             }

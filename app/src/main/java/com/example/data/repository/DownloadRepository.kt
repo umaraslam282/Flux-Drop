@@ -15,6 +15,7 @@ import com.example.data.model.EngineUpdateStatus
 import com.example.data.model.InspectedMedia
 import com.example.data.model.YouTubeClientOverride
 import com.example.engine.DownloadEngineException
+import com.example.engine.FastYouTubeEngine
 import com.example.engine.InstagramEngine
 import com.example.engine.InstagramMediaItem
 import com.example.engine.MediaEngine
@@ -62,7 +63,8 @@ class DownloadRepository(
     private val dao: DownloadDao,
     private val syncedMediaDao: SyncedMediaDao,
     val mediaEngine: MediaEngine,
-    val instagramEngine: InstagramEngine
+    val instagramEngine: InstagramEngine,
+    val fastYouTubeEngine: FastYouTubeEngine = FastYouTubeEngine(context, null)
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val concurrencySemaphore = Semaphore(permits = 2)
@@ -1045,13 +1047,7 @@ class DownloadRepository(
         var lastDbUpdateMs = 0L
         var lastNotifUpdateMs = 0L
 
-        val result = executeWithThumbnailBackup(
-            jobId = jobId,
-            config = config,
-            useCookies = useCookies,
-            clientOverride = clientOverride,
-            customExtractorArgs = customExtractorArgs
-        ) { update ->
+        val progressHandler: (com.example.data.model.DownloadProgressUpdate) -> Unit = { update ->
             updateLiveSnapshot(
                 jobId = jobId,
                 title = resolvedTitle,
@@ -1090,6 +1086,63 @@ class DownloadRepository(
                     indeterminate = update.status == DownloadStatus.MERGING_FFMPEG || pct == 0
                 )
             }
+        }
+
+        // Primary Snaptube-instant path for YouTube: native Innertube + direct HTTP + MediaMuxer (no Python boot!)
+        val fastResult = if (fastYouTubeEngine.canHandleRequest(config)) {
+            fastYouTubeEngine.download(
+                jobId = jobId,
+                config = config,
+                useCookies = useCookies,
+                isCancelled = { cancelledIds.contains(jobId) },
+                onMetadataResolved = { title, author, thumb, duration ->
+                    resolvedTitle = title
+                    resolvedUploader = author
+                    resolvedThumb = thumb ?: resolvedThumb
+                    resolvedPlatform = "YouTube"
+                    dao.updateMetadata(
+                        id = jobId,
+                        title = title,
+                        uploader = author,
+                        platform = "YouTube",
+                        thumbnailUrl = resolvedThumb,
+                        durationSeconds = duration
+                    )
+                },
+                onProgress = progressHandler
+            )
+        } else {
+            null
+        }
+
+        if (cancelledIds.contains(jobId)) {
+            handleCancellation(jobId)
+            return
+        }
+
+        val result = if (fastResult != null && fastResult.isSuccess) {
+            fastResult
+        } else {
+            if (fastResult != null) {
+                updateLiveSnapshot(
+                    jobId = jobId,
+                    title = resolvedTitle,
+                    status = DownloadStatus.FETCHING_INFO,
+                    detail = "Switching to yt-dlp backup engine…",
+                    progress = 0.04f,
+                    etaSeconds = 0L,
+                    usedFfmpeg = false,
+                    logLine = "[FastYT] Native stream unavailable — switching to yt-dlp backup…"
+                )
+            }
+            executeWithThumbnailBackup(
+                jobId = jobId,
+                config = config,
+                useCookies = useCookies,
+                clientOverride = clientOverride,
+                customExtractorArgs = customExtractorArgs,
+                onProgress = progressHandler
+            )
         }
 
         if (cancelledIds.contains(jobId)) {
