@@ -541,8 +541,8 @@ class FastYouTubeEngine(
                 label = "android_vr",
                 clientName = "ANDROID_VR",
                 clientNameHeaderId = "28",
-                clientVersion = "1.65.10",
-                userAgent = "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+                clientVersion = "1.60.19",
+                userAgent = "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
                 deviceMake = "Oculus",
                 deviceModel = "Quest 3",
                 osName = "Android",
@@ -641,21 +641,26 @@ class FastYouTubeEngine(
         cookieHeader: String?,
         sapisid: String?
     ): JSONObject? {
-        val conn = (URL("https://www.youtube.com/youtubei/v1/player?prettyPrint=false").openConnection() as HttpURLConnection).apply {
+        val host = if (profile.supportsCookies) {
+            "https://www.youtube.com/youtubei/v1/player?prettyPrint=false"
+        } else {
+            "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false"
+        }
+        val conn = (URL(host).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             doOutput = true
-            connectTimeout = 7_000
-            readTimeout = 10_000
+            connectTimeout = 6_000
+            readTimeout = 8_000
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", profile.userAgent)
             setRequestProperty("X-YouTube-Client-Name", profile.clientNameHeaderId)
             setRequestProperty("X-YouTube-Client-Version", profile.clientVersion)
-            setRequestProperty("Origin", "https://www.youtube.com")
             if (!visitorData.isNullOrBlank()) {
                 setRequestProperty("X-Goog-Visitor-Id", visitorData)
             }
             if (!cookieHeader.isNullOrBlank() && !sapisid.isNullOrBlank()) {
+                setRequestProperty("Origin", "https://www.youtube.com")
                 setRequestProperty("Cookie", cookieHeader)
                 setRequestProperty("Authorization", buildSapisidHash(sapisid))
                 setRequestProperty("X-Origin", "https://www.youtube.com")
@@ -702,14 +707,19 @@ class FastYouTubeEngine(
                 connectTimeout = 5_000
                 readTimeout = 5_000
                 setRequestProperty("User-Agent", userAgent)
-                setRequestProperty("Range", "bytes=0-1023")
                 if (!cookieHeader.isNullOrBlank()) {
                     setRequestProperty("Cookie", cookieHeader)
                 }
             }
             try {
                 val code = conn.responseCode
-                code == 200 || code == 206
+                if (code == 200 || code == 206) {
+                    // Read a single byte to verify payload flows cleanly, then close
+                    val firstByte = conn.inputStream.use { it.read() }
+                    firstByte >= 0
+                } else {
+                    false
+                }
             } finally {
                 conn.disconnect()
             }
@@ -913,6 +923,63 @@ class FastYouTubeEngine(
             muxer.writeSampleData(trackIndex, buffer, info)
             extractor.advance()
         }
+    }
+
+    fun runBundledFfmpegPublic(
+        ctx: Context,
+        args: List<String>,
+        log: (String) -> Unit
+    ): Boolean = runBundledFfmpeg(ctx, args, log)
+
+    fun transcodeAudio(
+        ctx: Context,
+        inputFile: File,
+        outputFile: File,
+        format: AudioFormatPreset,
+        bitrateArg: String,
+        title: String,
+        author: String,
+        log: (String) -> Unit
+    ): Boolean {
+        val args = buildAudioTranscodeArgs(
+            inputPath = inputFile.absolutePath,
+            outputPath = outputFile.absolutePath,
+            format = format,
+            bitrateArg = bitrateArg,
+            title = title,
+            artist = author
+        )
+        return runBundledFfmpeg(ctx, args, log)
+    }
+
+    fun muxStreams(
+        ctx: Context,
+        videoFile: File,
+        audioFile: File,
+        outputFile: File,
+        container: VideoContainer,
+        title: String,
+        author: String,
+        log: (String) -> Unit
+    ): Boolean {
+        if (container == VideoContainer.MP4 &&
+            muxMp4WithMediaMuxer(videoFile, audioFile, outputFile, log)
+        ) {
+            return true
+        }
+        val args = buildList {
+            add("-y")
+            add("-i"); add(videoFile.absolutePath)
+            add("-i"); add(audioFile.absolutePath)
+            add("-c"); add("copy")
+            if (container == VideoContainer.MP4 || container == VideoContainer.MOV) {
+                add("-movflags"); add("+faststart")
+            }
+            add("-metadata"); add("title=$title")
+            add("-metadata"); add("artist=$author")
+            add(outputFile.absolutePath)
+        }
+        return runBundledFfmpeg(ctx, args, log)
     }
 
     private fun runBundledFfmpeg(

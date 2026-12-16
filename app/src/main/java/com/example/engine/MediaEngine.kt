@@ -576,14 +576,14 @@ class MediaEngine(
         // 3. When guest, yt-dlp default -> `web_embedded`
         val defaults = when {
             isYouTube && hasCookies -> listOf(
-                ExecutionStrategy("android_vr", "youtube:player_client=android_vr;player_skip=webpage,configs", includeCookies = false, forceIpv4 = true),
-                ExecutionStrategy("default+cookies", null, includeCookies = true, forceIpv4 = true),
-                ExecutionStrategy("web_safari+cookies", "youtube:player_client=web_safari", includeCookies = true, forceIpv4 = false)
+                ExecutionStrategy("default+cookies", "youtube:player_client=default,-tv", includeCookies = true, forceIpv4 = true),
+                ExecutionStrategy("web_mweb+cookies", "youtube:player_client=web,mweb", includeCookies = true, forceIpv4 = false),
+                ExecutionStrategy("android_vr", "youtube:player_client=android_vr;player_skip=webpage,configs", includeCookies = false, forceIpv4 = true)
             )
             isYouTube -> listOf(
                 ExecutionStrategy("android_vr", "youtube:player_client=android_vr;player_skip=webpage,configs", includeCookies = false, forceIpv4 = true),
-                ExecutionStrategy("default", null, includeCookies = false, forceIpv4 = true),
-                ExecutionStrategy("web_embedded", "youtube:player_client=web_embedded", includeCookies = false, forceIpv4 = false)
+                ExecutionStrategy("default", "youtube:player_client=default,-tv", includeCookies = false, forceIpv4 = true),
+                ExecutionStrategy("mweb", "youtube:player_client=mweb", includeCookies = false, forceIpv4 = false)
             )
             hasCookies -> listOf(
                 ExecutionStrategy("default+cookies", null, includeCookies = true, forceIpv4 = true),
@@ -636,7 +636,7 @@ class MediaEngine(
 
             when (config.mode) {
                 DownloadMode.AUDIO -> {
-                    addOption("-f", "bestaudio[protocol!*=m3u8]/bestaudio/best")
+                    addOption("-f", "ba[protocol!*=m3u8]/ba/b/best")
                     addOption("-x")
                     addOption("--audio-format", config.audioFormat.ext)
                     addOption("--audio-quality", config.audioQuality.ytDlpArg)
@@ -710,20 +710,20 @@ class MediaEngine(
         return if (h == null) {
             when (containerExt) {
                 "mp4", "mov" ->
-                    "bestvideo[ext=mp4]$noHls+bestaudio[ext=m4a]$noHls/bestvideo$noHls+bestaudio$noHls/best$noHls/bestvideo+bestaudio/best"
+                    "bv*[ext=mp4]$noHls+ba[ext=m4a]$noHls/bv*$noHls+ba$noHls/b$noHls/bv*+ba/b/best"
                 "webm" ->
-                    "bestvideo[ext=webm]$noHls+bestaudio[ext=webm]$noHls/bestvideo$noHls+bestaudio$noHls/best$noHls/bestvideo+bestaudio/best"
+                    "bv*[ext=webm]$noHls+ba[ext=webm]$noHls/bv*$noHls+ba$noHls/b$noHls/bv*+ba/b/best"
                 else ->
-                    "bestvideo$noHls+bestaudio$noHls/best$noHls/bestvideo+bestaudio/best"
+                    "bv*$noHls+ba$noHls/b$noHls/bv*+ba/b/best"
             }
         } else {
             when (containerExt) {
                 "mp4", "mov" ->
-                    "bestvideo[height<=$h][ext=mp4]$noHls+bestaudio[ext=m4a]$noHls/bestvideo[height<=$h]$noHls+bestaudio$noHls/best[height<=$h]$noHls/bestvideo[height<=$h]+bestaudio/best[height<=$h]/best"
+                    "bv*[height<=$h][ext=mp4]$noHls+ba[ext=m4a]$noHls/bv*[height<=$h]$noHls+ba$noHls/b[height<=$h]$noHls/bv*[height<=$h]+ba/b[height<=$h]/bv*+ba/b/best"
                 "webm" ->
-                    "bestvideo[height<=$h][ext=webm]$noHls+bestaudio[ext=webm]$noHls/bestvideo[height<=$h]$noHls+bestaudio$noHls/best[height<=$h]$noHls/bestvideo[height<=$h]+bestaudio/best[height<=$h]/best"
+                    "bv*[height<=$h][ext=webm]$noHls+ba[ext=webm]$noHls/bv*[height<=$h]$noHls+ba$noHls/b[height<=$h]$noHls/bv*[height<=$h]+ba/b[height<=$h]/bv*+ba/b/best"
                 else ->
-                    "bestvideo[height<=$h]$noHls+bestaudio$noHls/best[height<=$h]$noHls/bestvideo[height<=$h]+bestaudio/best[height<=$h]/best"
+                    "bv*[height<=$h]$noHls+ba$noHls/b[height<=$h]$noHls/bv*[height<=$h]+ba/b[height<=$h]/bv*+ba/b/best"
             }
         }
     }

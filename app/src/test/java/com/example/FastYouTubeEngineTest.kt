@@ -166,4 +166,91 @@ class FastYouTubeEngineTest {
         assertEquals(140, m4aSingle.stream.itag)
         assertFalse(m4aSingle.needsAudioTranscode)
     }
+
+    @Test
+    fun cleanVideoPlaybackUrl_stripsChunkParamsAndPreservesTokens() {
+        val raw = "https://rr1---sn-abc.googlevideo.com/videoplayback?expire=1799999999&itag=137&mime=video%2Fmp4&range=0-65535&rn=4&rbuf=12000&ump=1&pot=PoTokenXYZ&n=solvedN123&sig=abcSig"
+        val cleaned = com.example.engine.WebViewYouTubeExtractor.cleanVideoPlaybackUrl(raw)
+
+        assertTrue(cleaned.contains("expire=1799999999"))
+        assertTrue(cleaned.contains("itag=137"))
+        assertTrue(cleaned.contains("mime=video%2Fmp4"))
+        assertTrue(cleaned.contains("pot=PoTokenXYZ"))
+        assertTrue(cleaned.contains("n=solvedN123"))
+        assertTrue(cleaned.contains("sig=abcSig"))
+        assertFalse(cleaned.contains("range="))
+        assertFalse(cleaned.contains("rn="))
+        assertFalse(cleaned.contains("rbuf="))
+        assertFalse(cleaned.contains("ump="))
+    }
+
+    @Test
+    fun parseCapturedStreamMeta_classifiesProgressiveAdaptiveAndHls() {
+        val prog = com.example.engine.WebViewYouTubeExtractor.parseCapturedStreamMeta(
+            url = "https://rr1.googlevideo.com/videoplayback?itag=18&mime=video%2Fmp4&clen=5000000",
+            isHls = false,
+            userAgent = "TestUA",
+            cookieHeader = null,
+            referer = "https://m.youtube.com/"
+        )
+        assertTrue(prog != null && prog.isProgressive && prog.isVideo && prog.isAudio && !prog.isHlsManifest)
+        assertEquals(18, prog?.itag)
+        assertEquals(5_000_000L, prog?.contentLength)
+
+        val adaptiveVideo = com.example.engine.WebViewYouTubeExtractor.parseCapturedStreamMeta(
+            url = "https://rr1.googlevideo.com/videoplayback?itag=137&mime=video%2Fmp4&clen=12000000",
+            isHls = false,
+            userAgent = "TestUA",
+            cookieHeader = null,
+            referer = "https://m.youtube.com/"
+        )
+        assertTrue(adaptiveVideo != null && adaptiveVideo.isVideo && !adaptiveVideo.isAudio && !adaptiveVideo.isProgressive)
+
+        val adaptiveAudio = com.example.engine.WebViewYouTubeExtractor.parseCapturedStreamMeta(
+            url = "https://rr1.googlevideo.com/videoplayback?itag=140&mime=audio%2Fmp4&clen=2000000",
+            isHls = false,
+            userAgent = "TestUA",
+            cookieHeader = null,
+            referer = "https://m.youtube.com/"
+        )
+        assertTrue(adaptiveAudio != null && adaptiveAudio.isAudio && !adaptiveAudio.isVideo && !adaptiveAudio.isProgressive)
+
+        val hls = com.example.engine.WebViewYouTubeExtractor.parseCapturedStreamMeta(
+            url = "https://manifest.googlevideo.com/api/manifest/hls_variant/index.m3u8",
+            isHls = true,
+            userAgent = "TestUA",
+            cookieHeader = "SID=1",
+            referer = "https://m.youtube.com/"
+        )
+        assertTrue(hls != null && hls.isHlsManifest && hls.isVideo && hls.isAudio)
+    }
+
+    @Test
+    fun parseHlsMasterPlaylist_extractsVariantsAndAudioGroups() {
+        val m3u8 = """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio-aac",NAME="English",DEFAULT=YES,URI="audio/aac_128.m3u8"
+            #EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360,AUDIO="audio-aac"
+            video/360p.m3u8
+            #EXT-X-STREAM-INF:BANDWIDTH=2500000,RESOLUTION=1280x720,AUDIO="audio-aac"
+            https://manifest.googlevideo.com/hls/720p.m3u8
+            #EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080,AUDIO="audio-aac"
+            video/1080p.m3u8
+        """.trimIndent()
+
+        val parsed = com.example.engine.WebViewYouTubeExtractor.parseHlsMasterPlaylist(
+            content = m3u8,
+            baseUrl = "https://manifest.googlevideo.com/api/manifest/master.m3u8"
+        )
+
+        assertEquals(3, parsed.videoVariants.size)
+        assertEquals(360, parsed.videoVariants[0].height)
+        assertEquals("https://manifest.googlevideo.com/api/manifest/video/360p.m3u8", parsed.videoVariants[0].url)
+        assertEquals(720, parsed.videoVariants[1].height)
+        assertEquals("https://manifest.googlevideo.com/hls/720p.m3u8", parsed.videoVariants[1].url)
+        assertEquals(1080, parsed.videoVariants[2].height)
+        assertEquals("https://manifest.googlevideo.com/api/manifest/video/1080p.m3u8", parsed.videoVariants[2].url)
+        assertEquals("https://manifest.googlevideo.com/api/manifest/audio/aac_128.m3u8", parsed.audioTracks["audio-aac"])
+        assertEquals("https://manifest.googlevideo.com/api/manifest/audio/aac_128.m3u8", parsed.fallbackAudioUrl)
+    }
 }

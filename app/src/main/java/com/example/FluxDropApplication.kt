@@ -8,6 +8,7 @@ import com.example.data.repository.DownloadRepository
 import com.example.engine.FastYouTubeEngine
 import com.example.engine.InstagramEngine
 import com.example.engine.MediaEngine
+import com.example.engine.WebViewYouTubeExtractor
 
 class FluxDropApplication : Application() {
 
@@ -21,6 +22,9 @@ class FluxDropApplication : Application() {
         private set
 
     lateinit var fastYouTubeEngine: FastYouTubeEngine
+        private set
+
+    lateinit var webViewYouTubeExtractor: WebViewYouTubeExtractor
         private set
 
     lateinit var instagramEngine: InstagramEngine
@@ -38,6 +42,7 @@ class FluxDropApplication : Application() {
         cookieStore = CookieStore(this)
         mediaEngine = MediaEngine(this, cookieStore)
         fastYouTubeEngine = FastYouTubeEngine(this, cookieStore)
+        webViewYouTubeExtractor = WebViewYouTubeExtractor(this, fastYouTubeEngine)
         instagramEngine = InstagramEngine(this, cookieStore)
         preferencesRepository = UserPreferencesRepository(this)
         downloadRepository = DownloadRepository(
@@ -46,7 +51,8 @@ class FluxDropApplication : Application() {
             syncedMediaDao = database.syncedMediaDao(),
             mediaEngine = mediaEngine,
             instagramEngine = instagramEngine,
-            fastYouTubeEngine = fastYouTubeEngine
+            fastYouTubeEngine = fastYouTubeEngine,
+            webViewYouTubeExtractor = webViewYouTubeExtractor
         )
     }
 }

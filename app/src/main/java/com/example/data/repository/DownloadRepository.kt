@@ -19,6 +19,7 @@ import com.example.engine.FastYouTubeEngine
 import com.example.engine.InstagramEngine
 import com.example.engine.InstagramMediaItem
 import com.example.engine.MediaEngine
+import com.example.engine.WebViewYouTubeExtractor
 import com.example.service.DownloadForegroundService
 import com.example.util.DeviceSafeguards
 import com.example.util.Formatters
@@ -64,7 +65,8 @@ class DownloadRepository(
     private val syncedMediaDao: SyncedMediaDao,
     val mediaEngine: MediaEngine,
     val instagramEngine: InstagramEngine,
-    val fastYouTubeEngine: FastYouTubeEngine = FastYouTubeEngine(context, null)
+    val fastYouTubeEngine: FastYouTubeEngine = FastYouTubeEngine(context, null),
+    val webViewYouTubeExtractor: WebViewYouTubeExtractor = WebViewYouTubeExtractor(context, fastYouTubeEngine)
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val concurrencySemaphore = Semaphore(permits = 2)
@@ -1088,27 +1090,31 @@ class DownloadRepository(
             }
         }
 
-        // Primary Snaptube-instant path for YouTube: native Innertube + direct HTTP + MediaMuxer (no Python boot!)
-        val fastResult = if (fastYouTubeEngine.canHandleRequest(config)) {
+        val canUseNativeYouTube = fastYouTubeEngine.canHandleRequest(config)
+
+        val onResolvedMeta: suspend (String, String, String?, Long) -> Unit = { title, author, thumb, duration ->
+            resolvedTitle = title
+            resolvedUploader = author
+            resolvedThumb = thumb ?: resolvedThumb
+            resolvedPlatform = "YouTube"
+            dao.updateMetadata(
+                id = jobId,
+                title = title,
+                uploader = author,
+                platform = "YouTube",
+                thumbnailUrl = resolvedThumb,
+                durationSeconds = duration
+            )
+        }
+
+        // Tier 1: Snaptube-instant native Innertube (~0.4s, zero Python boot)
+        val fastResult = if (canUseNativeYouTube) {
             fastYouTubeEngine.download(
                 jobId = jobId,
                 config = config,
                 useCookies = useCookies,
                 isCancelled = { cancelledIds.contains(jobId) },
-                onMetadataResolved = { title, author, thumb, duration ->
-                    resolvedTitle = title
-                    resolvedUploader = author
-                    resolvedThumb = thumb ?: resolvedThumb
-                    resolvedPlatform = "YouTube"
-                    dao.updateMetadata(
-                        id = jobId,
-                        title = title,
-                        uploader = author,
-                        platform = "YouTube",
-                        thumbnailUrl = resolvedThumb,
-                        durationSeconds = duration
-                    )
-                },
+                onMetadataResolved = onResolvedMeta,
                 onProgress = progressHandler
             )
         } else {
@@ -1120,29 +1126,60 @@ class DownloadRepository(
             return
         }
 
-        val result = if (fastResult != null && fastResult.isSuccess) {
-            fastResult
-        } else {
-            if (fastResult != null) {
-                updateLiveSnapshot(
-                    jobId = jobId,
-                    title = resolvedTitle,
-                    status = DownloadStatus.FETCHING_INFO,
-                    detail = "Switching to yt-dlp backup engine…",
-                    progress = 0.04f,
-                    etaSeconds = 0L,
-                    usedFfmpeg = false,
-                    logLine = "[FastYT] Native stream unavailable — switching to yt-dlp backup…"
-                )
-            }
-            executeWithThumbnailBackup(
+        // Tier 2: Live OS Chromium WebView solver (runs YouTube's own JS + PO token + cookies!)
+        val webResult = if (canUseNativeYouTube && (fastResult == null || fastResult.isFailure)) {
+            updateLiveSnapshot(
+                jobId = jobId,
+                title = resolvedTitle,
+                status = DownloadStatus.FETCHING_INFO,
+                detail = "Solving YouTube stream via Chrome engine…",
+                progress = 0.05f,
+                etaSeconds = 0L,
+                usedFfmpeg = false,
+                logLine = "[FluxDrop] Switching to live Chrome WebView YouTube solver…"
+            )
+            webViewYouTubeExtractor.download(
                 jobId = jobId,
                 config = config,
-                useCookies = useCookies,
-                clientOverride = clientOverride,
-                customExtractorArgs = customExtractorArgs,
+                isCancelled = { cancelledIds.contains(jobId) },
+                onMetadataResolved = onResolvedMeta,
                 onProgress = progressHandler
             )
+        } else {
+            null
+        }
+
+        if (cancelledIds.contains(jobId)) {
+            handleCancellation(jobId)
+            return
+        }
+
+        // Tier 3: yt-dlp backup engine (for non-YouTube sites, special options, or final fallback)
+        val result = when {
+            fastResult != null && fastResult.isSuccess -> fastResult
+            webResult != null && webResult.isSuccess -> webResult
+            else -> {
+                if (canUseNativeYouTube) {
+                    updateLiveSnapshot(
+                        jobId = jobId,
+                        title = resolvedTitle,
+                        status = DownloadStatus.FETCHING_INFO,
+                        detail = "Trying yt-dlp backup engine…",
+                        progress = 0.06f,
+                        etaSeconds = 0L,
+                        usedFfmpeg = false,
+                        logLine = "[FluxDrop] Native engines did not capture stream — trying yt-dlp backup…"
+                    )
+                }
+                executeWithThumbnailBackup(
+                    jobId = jobId,
+                    config = config,
+                    useCookies = useCookies,
+                    clientOverride = clientOverride,
+                    customExtractorArgs = customExtractorArgs,
+                    onProgress = progressHandler
+                )
+            }
         }
 
         if (cancelledIds.contains(jobId)) {
@@ -1437,7 +1474,10 @@ class DownloadRepository(
             lower.contains("drm") -> "DRM-protected streams cannot be downloaded."
             lower.contains("unable to download webpage") || lower.contains("getaddrinfo") || lower.contains("timed out") ->
                 "Network error while contacting platform. Please check your connection."
-            lower.contains("unavailable") -> "This video is unavailable or has been removed."
+            lower.contains("removed by the uploader") || lower.contains("terminated") ->
+                "This video has been removed by YouTube or the uploader."
+            lower.contains("requested format is not available") ->
+                "YouTube restricted stream formats for this session. Try signing in fresh or toggling Cookies in Settings."
             else -> keyLine ?: raw.lineSequence().lastOrNull { it.isNotBlank() }?.take(180) ?: raw.take(180)
         }
     }
