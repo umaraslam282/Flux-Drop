@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FluxDrop</string>
-    <string name="share_label">Download with FluxDrop</string>
+    <string name="app_name">Horizon Download Manager</string>
+    <string name="share_label">Download with Horizon</string>
 
     <!-- Navigation -->
     <string name="nav_capture">Capture</string>
-    <string name="nav_library">Transfers</string>
+    <string name="nav_library">Queue</string>
     <string name="nav_history">History</string>
     <string name="nav_studio">Settings</string>
 
     <!-- Capture Screen -->
-    <string name="capture_headline">Drop any link.</string>
+    <string name="capture_headline">Capture at full speed.</string>
     <string name="capture_subtitle">Download videos, YouTube playlists, Instagram reels, carousels, or whole @profiles with FFmpeg muxing and duplicate protection.</string>
     <string name="url_input_placeholder">Paste link, playlist, or Instagram @username…</string>
     <string name="action_paste">Paste</string>
-    <string name="action_inspect">Inspect &amp; Download</string>
+    <string name="action_inspect">Inspect &amp; Pick</string>
     <string name="action_quick_download">Instant Download</string>
     <string name="engine_initializing">Initializing yt-dlp + FFmpeg…</string>
     <string name="engine_ready">yt-dlp + FFmpeg Ready</string>
@@ -22,13 +22,13 @@
     <string name="clipboard_detected">Link in clipboard</string>
     <string name="active_transfers">Active Transfers</string>
     <string name="share_tip_title">Share straight from any app</string>
-    <string name="share_tip_body">Tap Share on YouTube, Instagram, TikTok, X, Reddit, Vimeo, or any browser and pick FluxDrop to inspect qualities or download in one tap.</string>
+    <string name="share_tip_body">Tap Share on YouTube, Instagram, TikTok, X, Reddit, Vimeo, or any browser and pick Horizon to inspect qualities or download in one tap.</string>
     <string name="supported_pipeline_ffmpeg">FFmpeg Muxer</string>
     <string name="supported_pipeline_ytdlp">Multi-Engine Core</string>
     <string name="history_title">Saved History</string>
 
     <!-- Format Sheet -->
-    <string name="sheet_fetching_info">Inspecting media streams with yt-dlp…</string>
+    <string name="sheet_fetching_info">Inspecting media streams…</string>
     <string name="sheet_mode_video">Video</string>
     <string name="sheet_mode_audio">Audio</string>
     <string name="sheet_mode_advanced">Streams</string>
@@ -49,16 +49,16 @@
     <string name="sheet_video_stream_pick">Select Video Stream</string>
     <string name="sheet_audio_stream_pick">Select Audio Stream</string>
 
-    <!-- Library Screen -->
-    <string name="library_title">Media Library</string>
+    <!-- Queue / Library Screen -->
+    <string name="library_title">Transfer Queue</string>
     <string name="library_search_placeholder">Search downloads, creators, platforms…</string>
     <string name="filter_all">All</string>
     <string name="filter_video">Video</string>
     <string name="filter_audio">Audio</string>
     <string name="filter_active">Active</string>
     <string name="filter_failed">Failed</string>
-    <string name="library_empty_title">Your vault is empty</string>
-    <string name="library_empty_subtitle">Paste a link in Capture or share a video from any social app to FluxDrop. Merged files appear here and in your device Gallery.</string>
+    <string name="library_empty_title">Your queue is clear</string>
+    <string name="library_empty_subtitle">Paste a link in Capture or share a video from any app to Horizon Download Manager. Saved files appear here and in your device Gallery.</string>
     <string name="action_play">Play</string>
     <string name="action_share">Share</string>
     <string name="action_retry">Retry</string>
@@ -68,14 +68,14 @@
     <string name="action_clear_completed">Clear History</string>
 
     <!-- Settings Screen -->
-    <string name="settings_title">Studio Settings</string>
+    <string name="settings_title">Horizon Settings</string>
     <string name="settings_defaults_section">Download Defaults</string>
     <string name="settings_ffmpeg_section">FFmpeg Processing</string>
     <string name="settings_share_section">Android Share Behavior</string>
     <string name="settings_appearance_section">Appearance</string>
     <string name="settings_engine_section">Engine Diagnostics</string>
     <string name="settings_instant_share">Instant Download on Share</string>
-    <string name="settings_instant_share_desc">Start downloading immediately using your default preset when sharing a link to FluxDrop</string>
+    <string name="settings_instant_share_desc">Start downloading immediately using your default preset when sharing a link to Horizon</string>
     <string name="settings_notifications_title">Download Notifications</string>
     <string name="settings_notifications_desc">Show live progress and FFmpeg merge status in the notification shade</string>
     <string name="settings_dynamic_color_title">Material You Dynamic Colors</string>
@@ -83,11 +83,11 @@
     <string name="settings_os_compat_label">Android Runtime</string>
 
     <!-- Cookie Sandbox Explanation -->
-    <string name="cookie_sandbox_title">Why can\'t FluxDrop use your YouTube app login?</string>
-    <string name="cookie_sandbox_body">Android isolates every app\'s private data for security, so FluxDrop cannot read cookies from YouTube, Instagram, or Chrome. Public videos normally work without signing in—cookies are only needed on bot-checked VPN/datacenter networks or private/age-restricted videos.</string>
+    <string name="cookie_sandbox_title">Why can\'t Horizon use your browser login?</string>
+    <string name="cookie_sandbox_body">Android isolates every app\'s private data for security, so Horizon Download Manager cannot read cookies from YouTube, Instagram, or Chrome. Public videos normally work without signing in—sign in once here only when a site requires an account or bot check.</string>
 
     <!-- Content Descriptions -->
-    <string name="cd_app_logo">FluxDrop logo</string>
+    <string name="cd_app_logo">Horizon Download Manager logo</string>
     <string name="cd_paste_url">Paste link from clipboard</string>
     <string name="cd_clear_url">Clear link</string>
     <string name="cd_video_thumbnail">Media thumbnail</string>
@@ -95,7 +95,7 @@
     <string name="cd_play_media">Play downloaded media</string>
     <string name="cd_share_media">Share downloaded media</string>
     <string name="cd_delete_record">Delete download record</string>
-    <string name="cd_inspect_logs">Inspect yt-dlp and FFmpeg console logs</string>
+    <string name="cd_inspect_logs">Inspect download and FFmpeg console logs</string>
     <string name="cd_close_sheet">Close sheet</string>
     <string name="cd_dismiss_notice">Dismiss notice</string>
 </resources>

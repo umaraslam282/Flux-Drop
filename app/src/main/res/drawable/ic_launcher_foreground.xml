@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_fluxdrop_logo_1797362501236"
+        android:drawable="@drawable/ic_horizon_logo_1797450370810"
         android:gravity="center" />
 </layer-list>

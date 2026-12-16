@@ -15,80 +15,80 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.data.model.ThemeMode
 
-private val FluxDropDarkColorScheme = darkColorScheme(
-    primary = GlacierCyan,
-    onPrimary = OnGlacierCyan,
-    primaryContainer = GlacierCyanContainer,
-    onPrimaryContainer = OnGlacierCyanContainer,
-    secondary = StudioViolet,
-    onSecondary = OnStudioViolet,
-    secondaryContainer = StudioVioletContainer,
-    onSecondaryContainer = OnStudioVioletContainer,
-    tertiary = SignalEmerald,
-    onTertiary = OnSignalEmerald,
-    tertiaryContainer = SignalEmeraldContainer,
-    onTertiaryContainer = OnSignalEmeraldContainer,
-    error = StudioCoral,
-    onError = OnStudioCoral,
-    errorContainer = StudioCoralContainer,
-    onErrorContainer = OnStudioCoralContainer,
-    background = ObsidianBackground,
-    onBackground = ObsidianTextPrimary,
-    surface = ObsidianSurface,
-    onSurface = ObsidianTextPrimary,
-    surfaceVariant = ObsidianSurfaceContainerHigh,
-    onSurfaceVariant = ObsidianTextSecondary,
-    surfaceContainerLowest = ObsidianBackground,
-    surfaceContainerLow = ObsidianSurfaceContainerLow,
-    surfaceContainer = ObsidianSurfaceContainer,
-    surfaceContainerHigh = ObsidianSurfaceContainerHigh,
-    surfaceContainerHighest = ObsidianSurfaceContainerHighest,
-    outline = ObsidianOutline,
-    outlineVariant = ObsidianOutlineVariant
+private val HorizonDarkColorScheme = darkColorScheme(
+    primary = HorizonAmber,
+    onPrimary = OnHorizonAmber,
+    primaryContainer = HorizonAmberContainer,
+    onPrimaryContainer = OnHorizonAmberContainer,
+    secondary = HorizonAzure,
+    onSecondary = OnHorizonAzure,
+    secondaryContainer = HorizonAzureContainer,
+    onSecondaryContainer = OnHorizonAzureContainer,
+    tertiary = HorizonMint,
+    onTertiary = OnHorizonMint,
+    tertiaryContainer = HorizonMintContainer,
+    onTertiaryContainer = OnHorizonMintContainer,
+    error = HorizonRose,
+    onError = OnHorizonRose,
+    errorContainer = HorizonRoseContainer,
+    onErrorContainer = OnHorizonRoseContainer,
+    background = HorizonDarkBackground,
+    onBackground = HorizonDarkTextPrimary,
+    surface = HorizonDarkSurface,
+    onSurface = HorizonDarkTextPrimary,
+    surfaceVariant = HorizonDarkSurfaceContainerHigh,
+    onSurfaceVariant = HorizonDarkTextSecondary,
+    surfaceContainerLowest = HorizonDarkBackground,
+    surfaceContainerLow = HorizonDarkSurfaceContainerLow,
+    surfaceContainer = HorizonDarkSurfaceContainer,
+    surfaceContainerHigh = HorizonDarkSurfaceContainerHigh,
+    surfaceContainerHighest = HorizonDarkSurfaceContainerHighest,
+    outline = HorizonDarkOutline,
+    outlineVariant = HorizonDarkOutlineVariant
 )
 
-private val FluxDropLightColorScheme = lightColorScheme(
-    primary = LightCyanPrimary,
+private val HorizonLightColorScheme = lightColorScheme(
+    primary = HorizonLightAmberPrimary,
     onPrimary = Color.White,
-    primaryContainer = LightCyanContainer,
-    onPrimaryContainer = OnLightCyanContainer,
-    secondary = LightVioletSecondary,
+    primaryContainer = HorizonLightAmberContainer,
+    onPrimaryContainer = OnHorizonLightAmberContainer,
+    secondary = HorizonLightAzureSecondary,
     onSecondary = Color.White,
-    secondaryContainer = LightVioletContainer,
-    onSecondaryContainer = OnLightVioletContainer,
-    tertiary = LightEmeraldTertiary,
+    secondaryContainer = HorizonLightAzureContainer,
+    onSecondaryContainer = OnHorizonLightAzureContainer,
+    tertiary = HorizonLightMintTertiary,
     onTertiary = Color.White,
-    tertiaryContainer = LightEmeraldContainer,
-    onTertiaryContainer = OnLightEmeraldContainer,
-    error = LightCoralError,
+    tertiaryContainer = HorizonLightMintContainer,
+    onTertiaryContainer = OnHorizonLightMintContainer,
+    error = HorizonLightRoseError,
     onError = Color.White,
-    errorContainer = LightCoralContainer,
-    onErrorContainer = OnLightCoralContainer,
-    background = AlabasterBackground,
-    onBackground = AlabasterTextPrimary,
-    surface = AlabasterSurface,
-    onSurface = AlabasterTextPrimary,
-    surfaceVariant = AlabasterSurfaceContainerHigh,
-    onSurfaceVariant = AlabasterTextSecondary,
+    errorContainer = HorizonLightRoseContainer,
+    onErrorContainer = OnHorizonLightRoseContainer,
+    background = HorizonLightBackground,
+    onBackground = HorizonLightTextPrimary,
+    surface = HorizonLightSurface,
+    onSurface = HorizonLightTextPrimary,
+    surfaceVariant = HorizonLightSurfaceContainerHigh,
+    onSurfaceVariant = HorizonLightTextSecondary,
     surfaceContainerLowest = Color.White,
-    surfaceContainerLow = AlabasterSurfaceContainerLow,
-    surfaceContainer = AlabasterSurfaceContainer,
-    surfaceContainerHigh = AlabasterSurfaceContainerHigh,
-    surfaceContainerHighest = AlabasterSurfaceContainerHighest,
-    outline = AlabasterOutline,
-    outlineVariant = AlabasterOutlineVariant
+    surfaceContainerLow = HorizonLightSurfaceContainerLow,
+    surfaceContainer = HorizonLightSurfaceContainer,
+    surfaceContainerHigh = HorizonLightSurfaceContainerHigh,
+    surfaceContainerHighest = HorizonLightSurfaceContainerHighest,
+    outline = HorizonLightOutline,
+    outlineVariant = HorizonLightOutlineVariant
 )
 
-private val FluxDropShapes = Shapes(
+private val HorizonShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(30.dp)
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(26.dp),
+    extraLarge = RoundedCornerShape(32.dp)
 )
 
 @Composable
-fun FluxDropTheme(
+fun HorizonTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
@@ -103,14 +103,27 @@ fun FluxDropTheme(
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        isDark -> FluxDropDarkColorScheme
-        else -> FluxDropLightColorScheme
+        isDark -> HorizonDarkColorScheme
+        else -> HorizonLightColorScheme
     }
 
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = FluxDropTypography,
-        shapes = FluxDropShapes,
+        typography = HorizonTypography,
+        shapes = HorizonShapes,
+        content = content
+    )
+}
+
+@Composable
+fun FluxDropTheme(
+    themeMode: ThemeMode = ThemeMode.DARK,
+    dynamicColor: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    HorizonTheme(
+        themeMode = themeMode,
+        dynamicColor = dynamicColor,
         content = content
     )
 }

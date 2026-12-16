@@ -1,6 +1,6 @@
 {
-  "name": "FluxDrop",
-  "description": "Sleek Android media downloader powered by yt-dlp and FFmpeg with instant Android Share Sheet capture, stream selection, audio extraction, and local library management.",
+  "name": "Horizon Download Manager",
+  "description": "Horizon Download Manager for Android — fast multi-engine media downloader powered by live Chromium YouTube solving, native Instagram sync, yt-dlp, and FFmpeg with floating Share Sheet capture.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

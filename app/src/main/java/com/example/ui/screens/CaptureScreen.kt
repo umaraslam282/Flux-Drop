@@ -31,10 +31,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.Cookie
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MergeType
 import androidx.compose.material.icons.rounded.PlaylistPlay
@@ -55,6 +56,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -74,6 +76,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.local.DownloadRecordEntity
 import com.example.data.model.AudioFormatPreset
@@ -87,6 +90,21 @@ import com.example.ui.components.StatusChip
 import com.example.ui.viewmodel.FluxDropUiState
 import com.example.util.InstagramTarget
 import com.example.util.UrlExtractor
+
+private data class QuickAccountPlatform(
+    val label: String,
+    val hint: String,
+    val domainMatch: String
+)
+
+private val QuickAccountPlatforms = listOf(
+    QuickAccountPlatform("YouTube", "YouTube", "youtube.com"),
+    QuickAccountPlatform("Instagram", "Instagram", "instagram.com"),
+    QuickAccountPlatform("TikTok", "TikTok", "tiktok.com"),
+    QuickAccountPlatform("X / Twitter", "X", "x.com"),
+    QuickAccountPlatform("Reddit", "Reddit", "reddit.com"),
+    QuickAccountPlatform("Facebook", "Facebook", "facebook.com")
+)
 
 private val FeaturedPlatforms = listOf(
     "YouTube",
@@ -113,7 +131,7 @@ fun CaptureScreen(
     onVideoQualityChange: (VideoQualityPreset) -> Unit,
     onVideoContainerChange: (VideoContainer) -> Unit,
     onAudioFormatChange: (AudioFormatPreset) -> Unit,
-    onOpenCookieManager: () -> Unit,
+    onOpenCookieManager: (String?) -> Unit,
     onCancelDownload: (String) -> Unit,
     onRetryEngineInit: () -> Unit,
     onSyncInstagramProfile: (String) -> Unit,
@@ -146,10 +164,10 @@ fun CaptureScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 680.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Top Studio Brand Bar
+            // Horizon Download Manager Brand Header
             item(key = "header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -158,99 +176,46 @@ fun CaptureScreen(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(11.dp)
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_fluxdrop_logo_1797362501236),
-                            contentDescription = stringResource(R.string.cd_app_logo),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(11.dp))
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(13.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                            modifier = Modifier.size(42.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_horizon_logo_1797450370810),
+                                contentDescription = stringResource(R.string.cd_app_logo),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                         Column {
                             Text(
-                                text = stringResource(R.string.app_name),
+                                text = "Horizon",
                                 style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onBackground,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "MEDIA CAPTURE DECK",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "DOWNLOAD MANAGER",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    letterSpacing = 1.1.sp
+                                ),
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
 
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Quick Cookie Pill
-                        Surface(
-                            shape = CircleShape,
-                            color = if (uiState.cookieStatus.hasCookies && uiState.settings.useCookies) {
-                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                            },
-                            border = BorderStroke(
-                                1.dp,
-                                if (uiState.cookieStatus.hasCookies && uiState.settings.useCookies) {
-                                    MaterialTheme.colorScheme.tertiary.copy(alpha = 0.4f)
-                                } else {
-                                    MaterialTheme.colorScheme.outlineVariant
-                                }
-                            ),
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable {
-                                    clearInputFocus()
-                                    onOpenCookieManager()
-                                }
-                                .testTag("capture_cookie_pill")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Cookie,
-                                    contentDescription = "Manage Cookies",
-                                    modifier = Modifier.size(14.dp),
-                                    tint = if (uiState.cookieStatus.hasCookies && uiState.settings.useCookies) {
-                                        MaterialTheme.colorScheme.tertiary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
-                                )
-                                Text(
-                                    text = if (uiState.cookieStatus.hasCookies && uiState.settings.useCookies) {
-                                        "Cookies"
-                                    } else {
-                                        "Sign In"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (uiState.cookieStatus.hasCookies && uiState.settings.useCookies) {
-                                        MaterialTheme.colorScheme.onTertiaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
-                                )
-                            }
-                        }
-
-                        EngineStatusPill(
-                            engineState = uiState.engineState,
-                            onRetry = onRetryEngineInit
-                        )
-                    }
+                    EngineStatusPill(
+                        engineState = uiState.engineState,
+                        onRetry = onRetryEngineInit
+                    )
                 }
             }
 
-            // Startup Upstream Engine Update Prompt (Read-Only GitHub Check)
+            // Startup Upstream Engine Update Prompt
             val updateStatus = uiState.engineUpdateStatus
             if (updateStatus != null && updateStatus.hasNewerUpstream && !uiState.updateBannerDismissed) {
                 item(key = "engine_update_banner") {
@@ -285,7 +250,7 @@ fun CaptureScreen(
                                 )
                                 IconButton(
                                     onClick = onDismissUpdateBanner,
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.minimumInteractiveComponentSize()
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Clear,
@@ -297,26 +262,24 @@ fun CaptureScreen(
                             }
                             Text(
                                 text = updateStatus.summaryMessage
-                                    ?: "yt-dlp ${updateStatus.latestYtDlp} is available upstream. Check Engine Diagnostics for client strategy overrides or rebuild APK.",
+                                    ?: "yt-dlp ${updateStatus.latestYtDlp} is available upstream. Check Engine Diagnostics for overrides.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilledTonalButton(
-                                    onClick = onOpenEngineSettings,
-                                    shape = RoundedCornerShape(10.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    modifier = Modifier.height(36.dp)
-                                ) {
-                                    Text("Engine Settings", style = MaterialTheme.typography.labelMedium)
-                                }
+                            FilledTonalButton(
+                                onClick = onOpenEngineSettings,
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.height(38.dp)
+                            ) {
+                                Text("Engine Settings", style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
                 }
             }
 
-            // Atmospheric Hero Capture Console
+            // Atmospheric Horizon Command Console
             item(key = "hero_console") {
                 Surface(
                     shape = MaterialTheme.shapes.large,
@@ -324,53 +287,66 @@ fun CaptureScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_studio_wave_1797362502228),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            alpha = 0.24f,
-                            modifier = Modifier.matchParentSize()
-                        )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        // Top Horizon Glow Banner Strip
                         Box(
                             modifier = Modifier
-                                .matchParentSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(
-                                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f),
-                                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
+                                .fillMaxWidth()
+                                .height(112.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.img_horizon_banner_1797450375084),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                Color.Black.copy(alpha = 0.25f),
+                                                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f)
+                                            )
                                         )
                                     )
-                                )
-                        )
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
                                 Text(
                                     text = stringResource(R.string.capture_headline),
-                                    style = MaterialTheme.typography.displaySmall,
+                                    style = MaterialTheme.typography.headlineMedium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = stringResource(R.string.capture_subtitle),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
+                        }
 
+                        // Command Input & Controls Body
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 18.dp, end = 18.dp, bottom = 18.dp, top = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
                             OutlinedTextField(
                                 value = uiState.urlInput,
                                 onValueChange = onUrlChange,
                                 placeholder = {
                                     Text(
                                         text = stringResource(R.string.url_input_placeholder),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
                                     )
                                 },
                                 leadingIcon = {
@@ -429,8 +405,8 @@ fun CaptureScreen(
                                     }
                                 ),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f),
-                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.75f),
+                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f),
                                     focusedBorderColor = MaterialTheme.colorScheme.primary,
                                     unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
                                 ),
@@ -439,7 +415,7 @@ fun CaptureScreen(
                                     .testTag("url_input_field")
                             )
 
-                            // Smart Instagram Profile or YouTube Playlist Detection Banner
+                            // Smart Instagram Profile or YouTube Playlist Detection
                             val detectedIgProfile = UrlExtractor.detectInstagramTarget(uiState.urlInput) as? InstagramTarget.Profile
                             val detectedYtPlaylist = UrlExtractor.isYouTubePlaylistUrl(uiState.urlInput)
 
@@ -472,7 +448,7 @@ fun CaptureScreen(
                                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                                 )
                                                 Text(
-                                                    text = "Syncs Posts + Carousels + Reels tab with zero duplicates",
+                                                    text = "Syncs Posts + Carousels + Reels with zero duplicates",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
@@ -526,7 +502,7 @@ fun CaptureScreen(
                                                 text = if (isAudioMode) {
                                                     "Convert entire playlist to .${uiState.settings.defaultAudioFormat.ext.uppercase()} + metadata"
                                                 } else {
-                                                    "Download entire playlist (${uiState.settings.defaultVideoQuality.shortLabel}) + subs & metadata"
+                                                    "Download entire playlist (${uiState.settings.defaultVideoQuality.shortLabel}) + metadata"
                                                 },
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -549,18 +525,17 @@ fun CaptureScreen(
                                 }
                             }
 
-                            // Quick Inline Format & Resolution Selector Deck
+                            // Compact Preset Strip (Video/Audio + Container + Resolution)
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.65f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    // Video / Audio toggle + File Type row
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -605,7 +580,7 @@ fun CaptureScreen(
                                             modifier = Modifier.testTag("capture_mode_audio")
                                         )
 
-                                        Spacer(Modifier.width(4.dp))
+                                        Spacer(Modifier.width(2.dp))
 
                                         if (!isAudioMode) {
                                             VideoContainer.entries.forEach { container ->
@@ -628,7 +603,6 @@ fun CaptureScreen(
                                         }
                                     }
 
-                                    // Video Resolution quick row
                                     if (!isAudioMode) {
                                         Row(
                                             modifier = Modifier
@@ -638,8 +612,8 @@ fun CaptureScreen(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = "RES:",
-                                                style = MaterialTheme.typography.labelSmall,
+                                                text = "QUALITY",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.padding(end = 2.dp)
                                             )
@@ -660,19 +634,19 @@ fun CaptureScreen(
                                 }
                             }
 
-                            // Smart Clipboard Pill when clipboard holds a different valid URL
+                            // Smart Clipboard Banner
                             val clipUrl = uiState.clipboardUrl
                             AnimatedVisibility(
                                 visible = !clipUrl.isNullOrBlank() && clipUrl != uiState.urlInput.trim()
                             ) {
                                 if (!clipUrl.isNullOrBlank()) {
                                     Surface(
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(14.dp),
                                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
                                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .clip(RoundedCornerShape(14.dp))
                                             .clickable {
                                                 clearInputFocus()
                                                 onUseClipboardClick()
@@ -714,7 +688,7 @@ fun CaptureScreen(
                                 }
                             }
 
-                            // Primary + Quick Actions
+                            // Primary + Instant Save Actions
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -730,7 +704,7 @@ fun CaptureScreen(
                                         contentColor = MaterialTheme.colorScheme.onPrimary
                                     ),
                                     modifier = Modifier
-                                        .weight(1.35f)
+                                        .weight(1.3f)
                                         .height(52.dp)
                                         .testTag("inspect_download_button")
                                 ) {
@@ -782,6 +756,122 @@ fun CaptureScreen(
                 }
             }
 
+            // Platform Sign-In & Sessions Quick Strip (1-tap jump straight into YouTube, Instagram, etc.)
+            item(key = "platform_accounts_strip") {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Key,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Platform Sign-In & Cookies",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            StatusChip(
+                                text = if (uiState.cookieStatus.hasCookies && uiState.settings.useCookies) {
+                                    "${uiState.cookieStatus.entryCount} ACTIVE"
+                                } else {
+                                    "OPTIONAL"
+                                },
+                                containerColor = if (uiState.cookieStatus.hasCookies && uiState.settings.useCookies) {
+                                    MaterialTheme.colorScheme.tertiaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                                contentColor = if (uiState.cookieStatus.hasCookies && uiState.settings.useCookies) {
+                                    MaterialTheme.colorScheme.onTertiaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            QuickAccountPlatforms.forEach { platform ->
+                                val isConnected = uiState.cookieStatus.domains.any {
+                                    it.contains(platform.domainMatch, ignoreCase = true)
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (isConnected) {
+                                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    },
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isConnected) {
+                                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant
+                                        }
+                                    ),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            clearInputFocus()
+                                            onOpenCookieManager(platform.hint)
+                                        }
+                                        .testTag("capture_signin_${platform.hint.lowercase()}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        if (isConnected) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.CheckCircle,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.tertiary,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = platform.label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (isConnected) {
+                                                MaterialTheme.colorScheme.onTertiaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Active Transfers Deck
             if (uiState.activeDownloads.isNotEmpty()) {
                 item(key = "active_header") {
@@ -797,7 +887,7 @@ fun CaptureScreen(
                         )
                         StatusChip(
                             text = "${uiState.activeDownloads.size} RUNNING",
-                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
@@ -815,7 +905,7 @@ fun CaptureScreen(
                 }
             }
 
-            // Recent Finished & Failed Transfers (never vanish from Capture screen!)
+            // Recent Finished & Failed Transfers
             val recentFinished = uiState.allDownloads
                 .filter { !it.downloadStatus.isActive }
                 .take(3)
@@ -827,11 +917,11 @@ fun CaptureScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Recent Transfers",
+                            text = "Recent Downloads",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onBackground
                         )
-                        androidx.compose.material3.TextButton(
+                        TextButton(
                             onClick = onOpenAllTransfers,
                             modifier = Modifier.testTag("capture_view_all_transfers")
                         ) {
@@ -864,7 +954,7 @@ fun CaptureScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(18.dp),
+                        modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
@@ -874,14 +964,14 @@ fun CaptureScreen(
                             Box(
                                 modifier = Modifier
                                     .size(38.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f)),
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Share,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.secondary,
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -895,10 +985,10 @@ fun CaptureScreen(
                                     text = if (uiState.settings.instantShareDownload) {
                                         "Mode: Instant Download (${uiState.settings.defaultVideoQuality.shortLabel} ${uiState.settings.defaultContainer.label})"
                                     } else {
-                                        "Mode: Open File Type & Resolution Sheet"
+                                        "Mode: Floating Quality & Format Sheet"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.secondary
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -932,7 +1022,7 @@ fun CaptureScreen(
                 }
             }
 
-            // Dual Pipeline Architecture Summary (yt-dlp + FFmpeg)
+            // Dual Pipeline Architecture Summary
             item(key = "pipeline_strip") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -941,14 +1031,14 @@ fun CaptureScreen(
                     PipelineFeatureCard(
                         icon = Icons.Rounded.Terminal,
                         title = stringResource(R.string.supported_pipeline_ytdlp),
-                        subtitle = "yt-dlp + native Instagram Profile/Carousel engine with automatic cross-engine backup.",
+                        subtitle = "Chrome YouTube solver + native Instagram Profile/Carousel engine + yt-dlp backup.",
                         accent = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.weight(1f)
                     )
                     PipelineFeatureCard(
                         icon = Icons.Rounded.MergeType,
                         title = stringResource(R.string.supported_pipeline_ffmpeg),
-                        subtitle = "Merges 4K streams, playlists, subs, chapters & metadata with zero duplicate downloads.",
+                        subtitle = "Merges 4K streams, playlists, subs & metadata with zero duplicate downloads.",
                         accent = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.weight(1f)
                     )

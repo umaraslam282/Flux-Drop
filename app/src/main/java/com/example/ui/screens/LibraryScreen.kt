@@ -46,12 +46,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.local.DownloadRecordEntity
 import com.example.data.model.DownloadStatus
@@ -78,6 +81,7 @@ fun LibraryScreen(
     var pendingDeleteRecord by remember { mutableStateOf<DownloadRecordEntity?>(null) }
     var showClearDialog by remember { mutableStateOf(false) }
 
+    val activeCount = uiState.activeDownloads.size
     val completedCount = remember(uiState.allDownloads) {
         uiState.allDownloads.count { it.downloadStatus == DownloadStatus.COMPLETED }
     }
@@ -95,7 +99,7 @@ fun LibraryScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 680.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item(key = "library_header") {
@@ -111,11 +115,7 @@ fun LibraryScreen(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = if (completedCount > 0) {
-                                "$completedCount saved • ${Formatters.formatFileSize(totalSavedBytes)}"
-                            } else {
-                                "Movies/FluxDrop & Music/FluxDrop"
-                            },
+                            text = "Movies/Horizon • Music/Horizon • Pictures/Horizon",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -135,6 +135,33 @@ fun LibraryScreen(
                             )
                         }
                     }
+                }
+            }
+
+            // Desktop-Manager Telemetry Metric Strip
+            item(key = "telemetry_strip") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    TelemetryTile(
+                        label = "ACTIVE",
+                        value = activeCount.toString(),
+                        accent = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TelemetryTile(
+                        label = "SAVED",
+                        value = completedCount.toString(),
+                        accent = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TelemetryTile(
+                        label = "STORAGE",
+                        value = if (totalSavedBytes > 0L) Formatters.formatFileSize(totalSavedBytes) else "0 MB",
+                        accent = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.weight(1.25f)
+                    )
                 }
             }
 
@@ -205,14 +232,14 @@ fun LibraryScreen(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 8.dp)
+                            .padding(top = 6.dp)
                     ) {
                         Box(modifier = Modifier.fillMaxWidth()) {
                             Image(
-                                painter = painterResource(id = R.drawable.img_studio_wave_1797362502228),
+                                painter = painterResource(id = R.drawable.img_horizon_banner_1797450375084),
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
-                                alpha = 0.16f,
+                                alpha = 0.25f,
                                 modifier = Modifier.matchParentSize()
                             )
                             Box(
@@ -222,7 +249,7 @@ fun LibraryScreen(
                                         Brush.verticalGradient(
                                             colors = listOf(
                                                 MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.55f),
-                                                MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f)
+                                                MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.95f)
                                             )
                                         )
                                     )
@@ -238,7 +265,7 @@ fun LibraryScreen(
                                     modifier = Modifier
                                         .size(56.dp)
                                         .clip(RoundedCornerShape(16.dp))
-                                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)),
+                                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -307,7 +334,7 @@ fun LibraryScreen(
             title = { Text("Delete media item?") },
             text = {
                 Text(
-                    text = "Remove \"${target.title}\" from your library? You can delete just the history entry or remove the saved file too.",
+                    text = "Remove \"${target.title}\" from your queue? You can delete just the record or remove the saved file too.",
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -332,7 +359,7 @@ fun LibraryScreen(
                             pendingDeleteRecord = null
                         }
                     ) {
-                        Text("History Only")
+                        Text("Record Only")
                     }
                 }
             }
@@ -342,9 +369,9 @@ fun LibraryScreen(
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
-            title = { Text("Clear finished history?") },
+            title = { Text("Clear finished transfers?") },
             text = {
-                Text("This removes completed and failed entries from FluxDrop's history list. Your downloaded media files in Movies/Music stay untouched.")
+                Text("This removes completed and failed entries from Horizon Download Manager's transfer list. Your saved media files stay untouched.")
             },
             confirmButton = {
                 TextButton(
@@ -362,5 +389,38 @@ fun LibraryScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun TelemetryTile(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = accent,
+                maxLines = 1
+            )
+        }
     }
 }

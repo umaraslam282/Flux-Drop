@@ -110,7 +110,7 @@ import com.example.ui.components.InspectPulseOrb
 import com.example.ui.components.LiquidShimmerProgressBar
 import com.example.ui.components.MediaThumbnailBox
 import com.example.ui.components.StatusChip
-import com.example.ui.theme.FluxDropTheme
+import com.example.ui.theme.HorizonTheme
 import com.example.util.Formatters
 import com.example.util.InstagramTarget
 import com.example.util.UrlExtractor
@@ -204,7 +204,7 @@ class ShareDownloadActivity : ComponentActivity() {
 
             val currentUrl = sharedUrlState.value
             if (currentUrl != null) {
-                FluxDropTheme(
+                HorizonTheme(
                     themeMode = settings.themeMode,
                     dynamicColor = settings.dynamicColor
                 ) {
@@ -471,22 +471,22 @@ private fun ShareOverlayContent(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Image(
-                                    painter = painterResource(id = R.drawable.ic_fluxdrop_logo_1797362501236),
-                                    contentDescription = "FluxDrop",
+                                    painter = painterResource(id = R.drawable.ic_horizon_logo_1797450370810),
+                                    contentDescription = "Horizon Download Manager",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
-                                        .size(26.dp)
-                                        .clip(RoundedCornerShape(7.dp))
+                                        .size(28.dp)
+                                        .clip(RoundedCornerShape(8.dp))
                                 )
                                 Text(
-                                    text = "FluxDrop Quick Save",
+                                    text = "Horizon Quick Save",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 StatusChip(
                                     text = platform,
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
                                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                             }
@@ -498,7 +498,7 @@ private fun ShareOverlayContent(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.OpenInNew,
-                                        contentDescription = "Open FluxDrop App",
+                                        contentDescription = "Open Horizon Download Manager",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(19.dp)
                                     )
@@ -1246,7 +1246,7 @@ private fun ShareLiveDownloadingBody(
                     .weight(0.95f)
                     .height(48.dp)
             ) {
-                Text("Open FluxDrop", maxLines = 1)
+                Text("Open Horizon", maxLines = 1)
             }
             when {
                 isCompleted && record != null -> {

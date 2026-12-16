@@ -1,10 +1,10 @@
-# FluxDrop
+# Horizon Download Manager
 
-FluxDrop is an Android media downloader built with Kotlin, Jetpack Compose (Material 3), bundled `yt-dlp`, `FFmpeg`, and a native Instagram extraction engine. It supports floating share-sheet overlays, full Instagram profile syncing without duplicates, YouTube playlist downloads (video or audio), and zero-permission MediaStore saving for Android 10 through Android 16+.
+Horizon Download Manager for Android is built with Kotlin, Jetpack Compose (Material 3), a live Chromium WebView YouTube solver, bundled `yt-dlp` and `FFmpeg`, and a native Instagram extraction engine. It supports floating share-sheet overlays, full Instagram profile syncing without duplicates, YouTube playlist downloads (video or audio), and zero-permission MediaStore saving for Android 10 through Android 16+.
 
 ## Features
 
-- **Share Sheet Quick Overlay**: Share links from YouTube, Instagram, TikTok, X, Reddit, Vimeo, or any browser directly to **Download with FluxDrop** for a floating quality and format picker.
+- **Share Sheet Quick Overlay**: Share links from YouTube, Instagram, TikTok, X, Reddit, Vimeo, or any browser directly to **Download with Horizon** for a floating quality and format picker.
 - **yt-dlp + FFmpeg Pipeline**: Automatically merges separate high-resolution video and audio streams into `MP4`, `MKV`, `WebM`, or `MOV`, or converts audio into `MP3`, `M4A`, `Opus`, `FLAC`, or `WAV` with cover art, metadata tags, subtitles, chapters, SponsorBlock, and clip trimming.
 - **Native Instagram Engine with Automatic Fallback**:
   - Downloads single Reels, Posts, and all slides of multi-slide Carousels (photos and videos).

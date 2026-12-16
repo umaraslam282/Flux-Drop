@@ -189,17 +189,33 @@ fun ActiveTransferCard(
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(
             width = 1.dp,
-            color = accentColor.copy(alpha = if (isMerging) 0.58f else 0.32f)
+            color = accentColor.copy(alpha = if (isMerging) 0.55f else 0.35f)
         ),
         modifier = modifier
             .fillMaxWidth()
             .testTag("active_transfer_card_${record.id}")
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.5.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                accentColor.copy(alpha = 0.9f),
+                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
+            Column(modifier = Modifier.padding(14.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                 DownloadKineticBadge(
                     status = status,
                     progress = animatedProgress,
@@ -334,6 +350,7 @@ fun ActiveTransferCard(
                         modifier = Modifier.padding(10.dp)
                     )
                 }
+            }
             }
         }
     }

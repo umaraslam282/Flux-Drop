@@ -17,7 +17,8 @@ data class CookieSiteShortcut(
     val loginUrl: String,
     val cookieDomains: List<String>,
     val authCookieNames: Set<String>,
-    val primaryAuthDomains: List<String> = cookieDomains
+    val primaryAuthDomains: List<String> = cookieDomains,
+    val preferDesktopMode: Boolean = false
 )
 
 object CookieSiteShortcuts {
@@ -41,9 +42,15 @@ object CookieSiteShortcuts {
         ),
         CookieSiteShortcut(
             name = "Instagram",
-            loginUrl = "https://www.instagram.com/accounts/login/",
-            cookieDomains = listOf("https://www.instagram.com", "https://instagram.com"),
-            authCookieNames = setOf("sessionid", "ds_user_id")
+            loginUrl = "https://www.instagram.com/accounts/login/?hl=en",
+            cookieDomains = listOf(
+                "https://www.instagram.com",
+                "https://instagram.com",
+                "https://i.instagram.com",
+                "https://m.instagram.com"
+            ),
+            authCookieNames = setOf("sessionid", "ds_user_id"),
+            preferDesktopMode = true
         ),
         CookieSiteShortcut(
             name = "TikTok",
@@ -221,7 +228,7 @@ class CookieStore(private val context: Context) {
 
             val output = buildString {
                 appendLine("# Netscape HTTP Cookie File")
-                appendLine("# Generated locally by FluxDrop for yt-dlp")
+                appendLine("# Generated locally by Horizon Download Manager for yt-dlp")
                 existingMap.values.forEach { e ->
                     appendLine(
                         "${e.domain}\t${e.includeSubdomains}\t${e.path}\t${e.secure}\t${e.expiry}\t${e.name}\t${e.value}"

@@ -34,10 +34,13 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -74,7 +77,7 @@ import com.example.ui.screens.CaptureScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.SettingsScreen
-import com.example.ui.theme.FluxDropTheme
+import com.example.ui.theme.HorizonTheme
 import com.example.ui.viewmodel.FluxDropViewModel
 import com.example.util.MediaStorePublisher
 
@@ -161,7 +164,7 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
 
-            FluxDropTheme(
+            HorizonTheme(
                 themeMode = uiState.settings.themeMode,
                 dynamicColor = uiState.settings.dynamicColor
             ) {
@@ -281,26 +284,36 @@ private fun FluxDropAppShell(viewModel: FluxDropViewModel) {
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             bottomBar = {
                 if (!useNavRail) {
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        tonalElevation = 0.dp
-                    ) {
-                        AppTabs.forEach { tab ->
-                            val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
-                            val label = stringResource(tab.labelRes)
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { navigateToTab(tab.route) },
-                                icon = {
-                                    NavTabIcon(
-                                        tab = tab,
-                                        selected = selected,
-                                        badgeCount = if (tab.route == FluxRoutes.LIBRARY) activeCount else 0
-                                    )
-                                },
-                                label = { Text(label) },
-                                modifier = Modifier.testTag("nav_tab_${tab.route}")
-                            )
+                    Column {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            tonalElevation = 0.dp
+                        ) {
+                            AppTabs.forEach { tab ->
+                                val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                                val label = stringResource(tab.labelRes)
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { navigateToTab(tab.route) },
+                                    icon = {
+                                        NavTabIcon(
+                                            tab = tab,
+                                            selected = selected,
+                                            badgeCount = if (tab.route == FluxRoutes.LIBRARY) activeCount else 0
+                                        )
+                                    },
+                                    label = { Text(label) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
+                                    modifier = Modifier.testTag("nav_tab_${tab.route}")
+                                )
+                            }
                         }
                     }
                 }
@@ -352,7 +365,7 @@ private fun FluxDropAppShell(viewModel: FluxDropViewModel) {
                                 onVideoQualityChange = viewModel::setDefaultVideoQuality,
                                 onVideoContainerChange = viewModel::setDefaultContainer,
                                 onAudioFormatChange = viewModel::setDefaultAudioFormat,
-                                onOpenCookieManager = { viewModel.openCookieManager() },
+                                onOpenCookieManager = { platform -> viewModel.openCookieManager(platform) },
                                 onCancelDownload = viewModel::cancelDownload,
                                 onRetryEngineInit = viewModel::retryEngineInit,
                                 onSyncInstagramProfile = viewModel::startInstagramProfileSync,

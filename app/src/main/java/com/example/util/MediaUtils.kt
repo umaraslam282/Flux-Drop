@@ -178,7 +178,7 @@ object Formatters {
             .replace(Regex("""[\\/:*?"<>|\r\n]+"""), "_")
             .replace(Regex("""\s+"""), " ")
             .trim()
-            .ifBlank { "FluxDrop_Media_${System.currentTimeMillis()}" }
+            .ifBlank { "Horizon_Media_${System.currentTimeMillis()}" }
         return if (cleaned.length > maxLength) cleaned.take(maxLength).trim() else cleaned
     }
 
@@ -225,9 +225,9 @@ object MediaStorePublisher {
         val safeName = Formatters.sanitizeFileName(displayName)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val primaryDir = when {
-                isPhoto -> "${Environment.DIRECTORY_PICTURES}/FluxDrop"
-                isAudioOnly -> "${Environment.DIRECTORY_MUSIC}/FluxDrop"
-                else -> "${Environment.DIRECTORY_MOVIES}/FluxDrop"
+                isPhoto -> "${Environment.DIRECTORY_PICTURES}/Horizon"
+                isAudioOnly -> "${Environment.DIRECTORY_MUSIC}/Horizon"
+                else -> "${Environment.DIRECTORY_MOVIES}/Horizon"
             }
             val primaryCollection = when {
                 isPhoto -> MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
@@ -246,7 +246,7 @@ object MediaStorePublisher {
             ) ?: insertIntoMediaStoreCollection(
                 context = context,
                 collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
-                relativeDir = "${Environment.DIRECTORY_DOWNLOADS}/FluxDrop",
+                relativeDir = "${Environment.DIRECTORY_DOWNLOADS}/Horizon",
                 sourceFile = sourceFile,
                 safeName = safeName,
                 mimeType = mimeType
@@ -301,7 +301,7 @@ object MediaStorePublisher {
     ): SavedMediaLocation {
         val baseDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
             ?: File(context.filesDir, "downloads")
-        val targetDir = File(baseDir, "FluxDrop").apply { mkdirs() }
+        val targetDir = File(baseDir, "Horizon").apply { mkdirs() }
         var targetFile = File(targetDir, safeName)
         if (targetFile.exists()) {
             val base = safeName.substringBeforeLast('.')

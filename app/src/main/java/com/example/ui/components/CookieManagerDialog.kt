@@ -1,10 +1,16 @@
 package com.example.ui.components
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Color as AndroidColor
 import android.net.Uri
+import android.os.Message
+import android.view.View
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -34,11 +40,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.AlertDialog
@@ -80,19 +88,49 @@ import com.example.data.preferences.CookieSiteShortcut
 import com.example.data.preferences.CookieSiteShortcuts
 import com.example.ui.theme.MonoFontFamily
 
-private const val MODERN_MOBILE_CHROME_UA =
-    "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
-
 private enum class CookieTab {
     BROWSER,
     IMPORT
 }
 
 /**
- * Full-screen, edge-to-edge, IME-aware One-Time Sign-In & Cookie Manager.
- * Rendered directly inside the root Activity container (not a cramped Dialog) so the login
- * WebView gets ~85% of the screen and cleanly resizes when typing email/password.
- * Automatically detects when login completes and saves cookies in one seamless flow.
+ * Builds a clean User-Agent matching the device's REAL Chromium WebView engine version so
+ * modern React/Polaris sites (Instagram, YouTube, X) never mismatch Sec-CH-UA headers or
+ * break hydration on a black splash screen.
+ */
+internal fun buildMatchingUserAgent(context: Context, desktopMode: Boolean): String {
+    val defaultUa = runCatching { WebSettings.getDefaultUserAgent(context) }.getOrDefault("")
+    val chromeVersion = Regex("""Chrome/([\d.]+)""").find(defaultUa)?.groupValues?.get(1) ?: "134.0.0.0"
+    return if (desktopMode) {
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$chromeVersion Safari/537.36"
+    } else if (defaultUa.isNotBlank()) {
+        defaultUa
+            .replace("; wv)", ")")
+            .replace(Regex("""\sVersion/[\d.]+"""), "")
+    } else {
+        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$chromeVersion Mobile Safari/537.36"
+    }
+}
+
+/**
+ * Extracts a safe HTTP/HTTPS fallback URL from an Android intent:// deep link if present.
+ */
+internal fun extractIntentFallbackUrl(rawUrl: String): String? {
+    val match = Regex("""S\.browser_fallback_url=([^;]+)""").find(rawUrl) ?: return null
+    val decoded = runCatching { Uri.decode(match.groupValues[1]) }.getOrNull() ?: return null
+    return decoded.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+}
+
+/**
+ * Full-screen, edge-to-edge, IME-aware One-Time Sign-In & Cookie Manager for Horizon Download Manager.
+ *
+ * Instagram Fix:
+ * - Instagram's mobile web often displays the splash logo and then renders a solid black screen
+ *   inside Android WebView due to Polaris mobile hydration/app-redirect issues.
+ * - Uses the device's real Chromium version UA, defaults Instagram to Desktop Chrome login mode,
+ *   sets explicit MATCH_PARENT layout params & white surface backing, blocks native-app deep links
+ *   (`instagram://`, `intent://`), routes OAuth popups into the same WebView, and includes a 1-tap
+ *   Desktop/Mobile mode toggle + blank-page recovery watchdog.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -113,12 +151,15 @@ fun CookieManagerDialog(
         } ?: CookieSiteShortcuts.all.first()
     }
     var selectedSite by remember { mutableStateOf<CookieSiteShortcut>(initialSite) }
+    var desktopMode by remember(selectedSite.name) { mutableStateOf(selectedSite.preferDesktopMode) }
     var currentLoadedUrl by remember { mutableStateOf(initialSite.loginUrl) }
     var loadProgress by remember { mutableIntStateOf(0) }
     var isPageLoading by remember { mutableStateOf(true) }
     var canGoBack by remember { mutableStateOf(false) }
     var siteMenuExpanded by remember { mutableStateOf(false) }
     var showHelpDialog by remember { mutableStateOf(false) }
+    var showBlankRecoveryBanner by remember(selectedSite.name) { mutableStateOf(false) }
+    var autoFlippedModeOnce by remember(selectedSite.name) { mutableStateOf(false) }
     var pastedCookies by remember { mutableStateOf("") }
 
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -167,7 +208,8 @@ fun CookieManagerDialog(
         }
     )
 
-    // True full-screen surface with proper status bar, nav bar, and IME resize support
+    val webViewKey = "${selectedSite.loginUrl}|desktop=$desktopMode"
+
     Surface(
         color = MaterialTheme.colorScheme.background,
         modifier = Modifier
@@ -178,7 +220,7 @@ fun CookieManagerDialog(
             .testTag("cookie_manager_fullscreen")
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Ultra-compact single-row top bar (~52dp) so WebView gets maximum vertical screen space
+            // Compact top bar (~54dp) so WebView gets maximum vertical space
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -257,10 +299,31 @@ fun CookieManagerDialog(
                                     siteMenuExpanded = false
                                     activeTab = CookieTab.BROWSER
                                     selectedSite = site
+                                    desktopMode = site.preferDesktopMode
                                     currentLoadedUrl = site.loginUrl
+                                    showBlankRecoveryBanner = false
                                 }
                             )
                         }
+                    }
+                }
+
+                // Desktop / Mobile browser mode toggle (fixes sites that show broken mobile splashes)
+                if (activeTab == CookieTab.BROWSER) {
+                    IconButton(
+                        onClick = {
+                            desktopMode = !desktopMode
+                            showBlankRecoveryBanner = false
+                        },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("cookie_toggle_desktop_mode")
+                    ) {
+                        Icon(
+                            imageVector = if (desktopMode) Icons.Rounded.Computer else Icons.Rounded.PhoneAndroid,
+                            contentDescription = if (desktopMode) "Desktop View (Tap for Mobile)" else "Mobile View (Tap for Desktop)",
+                            tint = if (desktopMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 
@@ -316,7 +379,7 @@ fun CookieManagerDialog(
                     }
                 }
 
-                // Help / Why sign in? info button (keeps main screen completely clean!)
+                // Help / Why sign in?
                 IconButton(
                     onClick = { showHelpDialog = true },
                     modifier = Modifier
@@ -342,9 +405,9 @@ fun CookieManagerDialog(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
 
-            // Main content area (~85% of full screen)
+            // Main content area
             if (activeTab == CookieTab.BROWSER) {
-                // Auto-detected login confirmation banner (only shown when signed in)
+                // Auto-detected login confirmation banner
                 AnimatedVisibility(visible = authDetectedNow) {
                     Surface(
                         color = MaterialTheme.colorScheme.tertiaryContainer,
@@ -373,6 +436,37 @@ fun CookieManagerDialog(
                     }
                 }
 
+                // Blank/black page recovery banner (if any site's SPA fails to hydrate)
+                AnimatedVisibility(visible = showBlankRecoveryBanner && !authDetectedNow) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Page looks blank? Switch browser view or reload.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                onClick = {
+                                    desktopMode = !desktopMode
+                                    showBlankRecoveryBanner = false
+                                }
+                            ) {
+                                Text(if (desktopMode) "Mobile View" else "Desktop View")
+                            }
+                        }
+                    }
+                }
+
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -381,37 +475,96 @@ fun CookieManagerDialog(
                     AndroidView(
                         factory = { ctx ->
                             WebView(ctx).apply {
+                                layoutParams = ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT
+                                )
+                                // Prevent black transparent surface bleed during SPA hydration
+                                setBackgroundColor(AndroidColor.WHITE)
+                                setLayerType(View.LAYER_TYPE_HARDWARE, null)
                                 isFocusable = true
                                 isFocusableInTouchMode = true
+
                                 val cm = CookieManager.getInstance()
                                 cm.setAcceptCookie(true)
                                 cm.setAcceptThirdPartyCookies(this, true)
+
                                 settings.apply {
                                     javaScriptEnabled = true
                                     domStorageEnabled = true
-                                    databaseEnabled = true
                                     useWideViewPort = true
                                     loadWithOverviewMode = true
+                                    cacheMode = WebSettings.LOAD_DEFAULT
+                                    mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                                    mediaPlaybackRequiresUserGesture = false
                                     setSupportZoom(true)
                                     builtInZoomControls = true
                                     displayZoomControls = false
                                     javaScriptCanOpenWindowsAutomatically = true
-                                    setSupportMultipleWindows(false)
-                                    userAgentString = MODERN_MOBILE_CHROME_UA
+                                    setSupportMultipleWindows(true)
+                                    userAgentString = buildMatchingUserAgent(ctx, desktopMode)
                                 }
+
                                 webChromeClient = object : WebChromeClient() {
                                     override fun onProgressChanged(view: WebView?, newProgress: Int) {
                                         loadProgress = newProgress
                                         isPageLoading = newProgress < 100
                                     }
+
+                                    // Route popup windows (e.g. Meta/Facebook/Google OAuth) into same WebView
+                                    override fun onCreateWindow(
+                                        view: WebView?,
+                                        isDialog: Boolean,
+                                        isUserGesture: Boolean,
+                                        resultMsg: Message?
+                                    ): Boolean {
+                                        val targetUrl = view?.hitTestResult?.extra
+                                        if (!targetUrl.isNullOrBlank() && targetUrl.startsWith("http")) {
+                                            view.loadUrl(targetUrl)
+                                            return false
+                                        }
+                                        val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
+                                        val popupBridge = WebView(ctx).apply {
+                                            webViewClient = object : WebViewClient() {
+                                                override fun shouldOverrideUrlLoading(
+                                                    v: WebView?,
+                                                    req: WebResourceRequest?
+                                                ): Boolean {
+                                                    val url = req?.url?.toString()
+                                                    if (!url.isNullOrBlank() && (url.startsWith("https://") || url.startsWith("http://"))) {
+                                                        view?.loadUrl(url)
+                                                    }
+                                                    v?.destroy()
+                                                    return true
+                                                }
+                                            }
+                                        }
+                                        transport.webView = popupBridge
+                                        resultMsg.sendToTarget()
+                                        return true
+                                    }
                                 }
+
                                 webViewClient = object : WebViewClient() {
                                     override fun shouldOverrideUrlLoading(
                                         view: WebView?,
                                         request: WebResourceRequest?
                                     ): Boolean {
-                                        val scheme = request?.url?.scheme?.lowercase()
-                                        return scheme != "http" && scheme != "https"
+                                        val rawUrl = request?.url?.toString().orEmpty()
+                                        val scheme = request?.url?.scheme?.lowercase().orEmpty()
+                                        // Allow normal web and inline SPA navigation schemes
+                                        if (scheme in setOf("http", "https", "about", "data", "blob", "javascript")) {
+                                            return false
+                                        }
+                                        // If Instagram/Meta tries to hijack via intent://, load fallback URL in WebView
+                                        if (scheme == "intent") {
+                                            val fallback = extractIntentFallbackUrl(rawUrl)
+                                            if (!fallback.isNullOrBlank()) {
+                                                view?.loadUrl(fallback)
+                                            }
+                                        }
+                                        // Block native app deep links (instagram://, fb://, market://, etc.)
+                                        return true
                                     }
 
                                     override fun onPageStarted(
@@ -447,6 +600,32 @@ fun CookieManagerDialog(
                                             return
                                         }
 
+                                        // Instagram blank-mount watchdog: after 2.2s verify DOM actually rendered inputs/content
+                                        if (activeSite.name == "Instagram" && !nowLoggedIn && view != null) {
+                                            view.postDelayed({
+                                                runCatching {
+                                                    view.evaluateJavascript(
+                                                        "(function(){var i=document.querySelectorAll('input').length;var t=(document.body&&document.body.innerText||'').trim().length;return i+':'+t;})();"
+                                                    ) { result ->
+                                                        val cleaned = result?.trim('"').orEmpty()
+                                                        val parts = cleaned.split(':')
+                                                        val inputs = parts.getOrNull(0)?.toIntOrNull() ?: 1
+                                                        val textLen = parts.getOrNull(1)?.toIntOrNull() ?: 100
+                                                        if (inputs == 0 && textLen < 25) {
+                                                            if (!autoFlippedModeOnce) {
+                                                                autoFlippedModeOnce = true
+                                                                desktopMode = !desktopMode
+                                                            } else {
+                                                                showBlankRecoveryBanner = true
+                                                            }
+                                                        } else {
+                                                            showBlankRecoveryBanner = false
+                                                        }
+                                                    }
+                                                }
+                                            }, 2200L)
+                                        }
+
                                         // Auto-save on fresh one-time login once redirected back to platform
                                         val isOnLoginGate = finalUrl.contains("accounts.google.com", ignoreCase = true) ||
                                             finalUrl.contains("/login", ignoreCase = true) ||
@@ -457,16 +636,17 @@ fun CookieManagerDialog(
                                         }
                                     }
                                 }
-                                tag = selectedSite.loginUrl
+                                tag = webViewKey
                                 loadUrl(selectedSite.loginUrl)
                                 webViewRef = this
                             }
                         },
                         update = { webView ->
                             webViewRef = webView
-                            if (webView.tag != selectedSite.loginUrl) {
+                            if (webView.tag != webViewKey) {
                                 webView.clearFocus()
-                                webView.tag = selectedSite.loginUrl
+                                webView.tag = webViewKey
+                                webView.settings.userAgentString = buildMatchingUserAgent(webView.context, desktopMode)
                                 webView.loadUrl(selectedSite.loginUrl)
                             }
                         },
@@ -483,7 +663,7 @@ fun CookieManagerDialog(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                // Slim browser control + Save Login action bar (~58dp)
+                // Slim browser control + Save Login action bar
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -504,7 +684,10 @@ fun CookieManagerDialog(
                     }
 
                     IconButton(
-                        onClick = { webViewRef?.reload() },
+                        onClick = {
+                            showBlankRecoveryBanner = false
+                            webViewRef?.reload()
+                        },
                         modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
                         Icon(
@@ -630,7 +813,7 @@ fun CookieManagerDialog(
                         onValueChange = { pastedCookies = it },
                         placeholder = {
                             Text(
-                                text = "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t...",
+                                text = "# Netscape HTTP Cookie File\n.instagram.com\tTRUE\t/\tTRUE\t...",
                                 fontFamily = MonoFontFamily
                             )
                         },
@@ -662,7 +845,7 @@ fun CookieManagerDialog(
             title = { Text(stringResource(R.string.cookie_sandbox_title)) },
             text = {
                 Text(
-                    text = "${stringResource(R.string.cookie_sandbox_body)}\n\nSign in once here and FluxDrop automatically saves your session privately on-device for yt-dlp.",
+                    text = "${stringResource(R.string.cookie_sandbox_body)}\n\nSign in once here and Horizon Download Manager automatically saves your session privately on-device.",
                     style = MaterialTheme.typography.bodyMedium
                 )
             },

@@ -339,7 +339,7 @@ fun SettingsScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                     SettingsToggleRow(
                         title = "Check Engine Updates on Launch",
-                        subtitle = "Check GitHub for newer yt-dlp & gallery-dl releases when FluxDrop opens",
+                        subtitle = "Check GitHub for newer yt-dlp & gallery-dl releases when Horizon opens",
                         checked = settings.autoCheckUpdatesOnLaunch,
                         onCheckedChange = onAutoCheckUpdatesChange,
                         testTag = "toggle_auto_check_updates"
@@ -399,7 +399,7 @@ fun SettingsScreen(
                                 "Cookies",
                                 if (cookieStatus.hasCookies) "${cookieStatus.entryCount} entries" else "None (auto fallback)"
                             )
-                            DiagnosticRow("Media Folders", "Movies / Music / Pictures / FluxDrop")
+                            DiagnosticRow("Media Folders", "Movies / Music / Pictures / Horizon")
                         }
                         is EngineState.Error -> {
                             Text(
@@ -535,14 +535,21 @@ private fun SettingsSectionCard(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(19.dp)
-                )
+                Surface(
+                    shape = MaterialTheme.shapes.extraSmall,
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(6.dp)
+                            .size(18.dp)
+                    )
+                }
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,

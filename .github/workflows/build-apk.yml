@@ -1,4 +1,4 @@
-name: Build FluxDrop APK
+name: Build Horizon Download Manager APK
 
 on:
   push:
@@ -48,20 +48,20 @@ jobs:
         run: ./gradlew :app:assembleDebug --no-daemon
 
       - name: Rename APK for Release
-        run: cp app/build/outputs/apk/debug/app-debug.apk FluxDrop-debug.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk HorizonDownloadManager-debug.apk
 
-      - name: Upload FluxDrop APK Artifact
+      - name: Upload Horizon Download Manager APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FluxDrop-Debug-APK
-          path: FluxDrop-debug.apk
+          name: Horizon-Download-Manager-APK
+          path: HorizonDownloadManager-debug.apk
           if-no-files-found: error
 
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-build
-          name: FluxDrop Latest APK
-          body: Automatically built Android debug APK for FluxDrop. Download `FluxDrop-debug.apk` below to install on your Android device.
-          files: FluxDrop-debug.apk
+          name: Horizon Download Manager Latest APK
+          body: Automatically built Android debug APK for Horizon Download Manager. Download `HorizonDownloadManager-debug.apk` below to install on your Android device.
+          files: HorizonDownloadManager-debug.apk
           make_latest: true

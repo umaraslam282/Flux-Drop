@@ -232,7 +232,7 @@ class DownloadRepository(
                 progress = 0f,
                 etaSeconds = 0L,
                 usedFfmpeg = record.usedFfmpegMerge,
-                logLine = "[FluxDrop] Queued: ${config.url}"
+                logLine = "[Horizon] Queued: ${config.url}"
             )
             if (showNotifications) {
                 DownloadForegroundService.startOrUpdate(
@@ -305,7 +305,7 @@ class DownloadRepository(
                                     progress = 0.05f,
                                     etaSeconds = 0L,
                                     usedFfmpeg = false,
-                                    logLine = "[FluxDrop] Native IG engine fell back → yt-dlp backup engine"
+                                    logLine = "[Horizon] Native IG engine fell back → yt-dlp backup engine"
                                 )
                                 executeStandardSingleDownload(
                                     jobId = jobId,
@@ -464,7 +464,7 @@ class DownloadRepository(
                 containerExt = "mp4",
                 usedFfmpegMerge = false,
                 mediaStoreUri = null,
-                localPath = "Pictures & Movies / FluxDrop",
+                localPath = "Pictures & Movies / Horizon",
                 consoleLog = logBuilder.toString().trim(),
                 completedAt = System.currentTimeMillis()
             )
@@ -1037,7 +1037,7 @@ class DownloadRepository(
                 progress = 0.03f,
                 etaSeconds = 0L,
                 usedFfmpeg = false,
-                logLine = "[FluxDrop] Starting direct download…"
+                logLine = "[Horizon] Starting direct download…"
             )
         }
 
@@ -1136,7 +1136,7 @@ class DownloadRepository(
                 progress = 0.05f,
                 etaSeconds = 0L,
                 usedFfmpeg = false,
-                logLine = "[FluxDrop] Switching to live Chrome WebView YouTube solver…"
+                logLine = "[Horizon] Switching to live Chrome WebView YouTube solver…"
             )
             webViewYouTubeExtractor.download(
                 jobId = jobId,
@@ -1168,7 +1168,7 @@ class DownloadRepository(
                         progress = 0.06f,
                         etaSeconds = 0L,
                         usedFfmpeg = false,
-                        logLine = "[FluxDrop] Native engines did not capture stream — trying yt-dlp backup…"
+                        logLine = "[Horizon] Native engines did not capture stream — trying yt-dlp backup…"
                     )
                 }
                 executeWithThumbnailBackup(
@@ -1205,7 +1205,7 @@ class DownloadRepository(
                     progress = 0.98f,
                     etaSeconds = 0L,
                     usedFfmpeg = execResult.usedFfmpegMerge,
-                    logLine = "[FluxDrop] Publishing to MediaStore…"
+                    logLine = "[Horizon] Publishing to MediaStore…"
                 )
 
                 val isGenericTitle = resolvedTitle.isBlank() ||

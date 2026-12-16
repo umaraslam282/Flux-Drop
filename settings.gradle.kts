@@ -20,6 +20,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "FluxDrop"
+rootProject.name = "HorizonDownloadManager"
 
 include(":app")
